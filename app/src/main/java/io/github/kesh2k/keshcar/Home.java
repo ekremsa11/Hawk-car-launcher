@@ -3304,14 +3304,14 @@ public class Home extends Activity {
       horizonLine.setColor(0x88CBD5E1);
 
       horizonBadgeBg.setStyle(Paint.Style.FILL);
-      horizonBadgeBg.setColor(0xF00F172A);
+      horizonBadgeBg.setColor(0xF20F172A);
 
       horizonBadgeBorder.setStyle(Paint.Style.STROKE);
       horizonBadgeBorder.setColor(0xCC38BDF8);
-      horizonBadgeBorder.setStrokeWidth(dp(1.4f));
+      horizonBadgeBorder.setStrokeWidth(dp(1.6f));
 
       horizonSpeedPaint.setColor(0xFFFFFFFF);
-      horizonSpeedPaint.setTextSize(dp(16f));
+      horizonSpeedPaint.setTextSize(dp(24f));
       horizonSpeedPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
       horizonSpeedPaint.setTextAlign(Paint.Align.CENTER);
 
@@ -3493,15 +3493,16 @@ public class Home extends Activity {
 
       cv.restore();
 
-      // Ufuk çizgisi (topY) üzerinde ortalanmış araç hız bilgisi
+      // Ufuk çizgisinin (topY) yukarısında, büyütülmüş araç hız göstergesi
       String speedStr = horizonSpeedText();
       float textW = horizonSpeedPaint.measureText(speedStr);
-      float pillW = Math.max(dp(66f), textW + dp(24f));
-      float pillH = dp(28f);
+      float pillW = Math.max(dp(116f), textW + dp(34f));
+      float pillH = dp(40f);
       float pillLeft = cx - pillW * 0.5f;
-      float pillTop = topY - pillH * 0.5f;
-      cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH, dp(14f), dp(14f), horizonBadgeBg);
-      cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH, dp(14f), dp(14f), horizonBadgeBorder);
+      float pillBottom = topY - dp(6f);
+      float pillTop = pillBottom - pillH;
+      cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillBottom, dp(18f), dp(18f), horizonBadgeBg);
+      cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillBottom, dp(18f), dp(18f), horizonBadgeBorder);
       Paint.FontMetrics fm = horizonSpeedPaint.getFontMetrics();
       float textBaseline = pillTop + pillH * 0.5f - (fm.ascent + fm.descent) * 0.5f;
       cv.drawText(speedStr, cx, textBaseline, horizonSpeedPaint);
@@ -4035,6 +4036,8 @@ public class Home extends Activity {
                 pts.add(new GeoPoint(c.getDouble(1), c.getDouble(0)));
               }
             }
+            JSONObject legsObj = r0.optJSONArray("legs") != null && r0.optJSONArray("legs").length() > 0
+                ? r0.optJSONArray("legs").getJSONObject(0) : null;
             org.json.JSONArray legs = r0.optJSONArray("legs");
             if (legs != null) {
               for (int l = 0; l < legs.length(); l++) {
