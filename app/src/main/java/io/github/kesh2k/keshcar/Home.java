@@ -51,6 +51,7 @@ import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -85,12 +86,12 @@ import java.util.Locale;
 import java.util.Scanner;
 
 /**
- * Kesh Car: sidebar (clock, date, app shortcuts), map in the middle (OpenStreetMap, follows the GPS, swipe to the
- * "My car" page) and, on the right, quick tiles (Wi-Fi, Bluetooth, weather) + the now-playing card.
- * Everything is built in code with plain Android views to stay light on cheap head units.
+ * Kesh Car: sidebar (clock, date, scrollable 8-slot app shortcuts), map in the middle (OpenStreetMap, follows GPS,
+ * swipe to the premium cockpit "My car" page) and, on the right, quick tiles (Wi-Fi, Bluetooth, weather) + now-playing card.
+ * Built with lightweight plain Android views and zero-allocation Canvas drawing for smooth performance on 2GB RAM head units.
  */
 public class Home extends Activity {
-  static final int TXT = 0xFFF8FAFC, MUTED = 0xB3FFFFFF, ACCENT = 0xFFFF4D6D, GLASS = 0x40000000, LINE = 0x22FFFFFF;
+  static final int TXT = 0xFFF8FAFC, MUTED = 0xB8CBD5E1, ACCENT = 0xFF38BDF8, GLASS = 0xD90B1120, LINE = 0x3394A3B8;
   static final String USER_AGENT = "KeshCar/1.0 (+https://github.com/Kesh-2k/kesh-car-launcher)";
 
   static final String[][][] DEFAULTS = {
@@ -101,8 +102,10 @@ public class Home extends Activity {
       {{"com.jancar.radio", null}, {"com.syu.radio", null}, {"com.microntek.radio", null}, {"com.android.fmradio", null}},
       {{"com.jancar.bluetooth", "com.jancar.bluetooth.activity.MainActivity"}, {"com.syu.bt", null}, {"com.microntek.bluetooth", null},
           {"com.google.android.dialer", null}, {"com.android.dialer", null}},
+      {},
+      {},
   };
-  static final int SLOTS = 6;
+  static final int SLOTS = 8;
 
   static final int PICK_CAR_ON = 43;
   static final int PICK_CAR_OFF = 44;
@@ -261,15 +264,15 @@ public class Home extends Activity {
 
   View build() {
     root = new FrameLayout(this);
-    root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF1E1B4B, 0xFF4C1D95, 0xFF831843, 0xFF7F1D1D}));
-    root.addView(glow(0x66EC4899, 700), glowLp(700, Gravity.TOP | Gravity.END, 250, -300));
-    root.addView(glow(0x553B82F6, 600), glowLp(600, Gravity.BOTTOM | Gravity.START, -250, 250));
+    root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF060913, 0xFF0F172A, 0xFF18122B, 0xFF090D16}));
+    root.addView(glow(0x3338BDF8, 620), glowLp(620, Gravity.TOP | Gravity.END, 220, -260));
+    root.addView(glow(0x286366F1, 560), glowLp(560, Gravity.BOTTOM | Gravity.START, -220, 220));
 
     LinearLayout main = new LinearLayout(this);
     main.setPadding(dp(14), dp(14), dp(14), dp(14));
     root.addView(main, new FrameLayout.LayoutParams(-1, -1));
 
-    main.addView(buildDock(), new LinearLayout.LayoutParams(dp(104), -1));
+    main.addView(buildDock(), new LinearLayout.LayoutParams(dp(106), -1));
     LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(0, -1, 1);
     mp.leftMargin = dp(14);
     main.addView(buildPager(), mp);
@@ -358,25 +361,36 @@ public class Home extends Activity {
   View buildDock() {
     LinearLayout d = glassBg(dp(26));
     d.setGravity(Gravity.CENTER_HORIZONTAL);
-    d.setPadding(0, dp(18), 0, dp(14));
+    d.setPadding(0, dp(16), 0, dp(12));
     clock = text(26, TXT, "sans-serif-medium");
     clock.setGravity(Gravity.CENTER);
     clock.setOnLongClickListener(v -> { if (!open("com.jancar.settings", null)) start(new Intent(android.provider.Settings.ACTION_SETTINGS)); return true; });
     d.addView(clock);
-    dockTemp = text(13, MUTED, "sans-serif-medium");
+    dockTemp = text(12, MUTED, "sans-serif-medium");
     dockTemp.setGravity(Gravity.CENTER);
     dockTemp.setLetterSpacing(0.06f);
+    dockTemp.setPadding(0, 0, 0, dp(6));
     d.addView(dockTemp);
+
+    ScrollView dockScroll = new ScrollView(this);
+    dockScroll.setVerticalScrollBarEnabled(false);
+    dockScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+    dockScroll.setFillViewport(true);
+
     dockApps = new LinearLayout(this);
     dockApps.setOrientation(LinearLayout.VERTICAL);
-    dockApps.setGravity(Gravity.CENTER);
-    d.addView(dockApps, new LinearLayout.LayoutParams(-1, 0, 1));
+    dockApps.setGravity(Gravity.CENTER_HORIZONTAL);
+    dockApps.setPadding(0, dp(4), 0, dp(4));
+    dockScroll.addView(dockApps, new FrameLayout.LayoutParams(-1, -2));
+
+    d.addView(dockScroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
     ImageView all = new ImageView(this);
     all.setImageDrawable(new Dots());
-    all.setPadding(dp(18), dp(18), dp(18), dp(18));
+    all.setPadding(dp(16), dp(14), dp(16), dp(14));
     all.setOnClickListener(v -> openDrawer(-1));
     press(all);
-    d.addView(all, new LinearLayout.LayoutParams(dp(72), dp(72)));
+    d.addView(all, new LinearLayout.LayoutParams(dp(68), dp(64)));
     return d;
   }
 
@@ -398,7 +412,8 @@ public class Home extends Activity {
     dl.setGravity(Gravity.CENTER);
     dl.setPadding(dp(10), dp(6), dp(10), dp(6));
     GradientDrawable db = new GradientDrawable();
-    db.setColor(0x66000000);
+    db.setColor(0x99090D16);
+    db.setStroke(1, 0x3394A3B8);
     db.setCornerRadius(dp(12));
     dl.setBackground(db);
     dots = new View[2];
@@ -426,7 +441,7 @@ public class Home extends Activity {
     for (int i = 0; i < dots.length; i++) {
       GradientDrawable g = new GradientDrawable();
       g.setShape(GradientDrawable.OVAL);
-      g.setColor(i == page ? Color.WHITE : 0x80FFFFFF);
+      g.setColor(i == page ? 0xFF38BDF8 : 0x66CBD5E1);
       dots[i].setBackground(g);
     }
   }
@@ -521,10 +536,14 @@ public class Home extends Activity {
 
   View buildCar() {
     FrameLayout c = new FrameLayout(this);
-    c.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF0F172A, 0xFF1E1B4B, 0xFF0B1020}));
+    GradientDrawable cockpitBg = new GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[]{0xFF0A0F1C, 0xFF111827, 0xFF070B14});
+    cockpitBg.setStroke(dp(1), 0x3394A3B8);
+    c.setBackground(cockpitBg);
     c.setClickable(true);
-    View spot = glow(0x66CBD5E1, 640);
-    c.addView(spot, new FrameLayout.LayoutParams(dp(640), dp(640), Gravity.CENTER));
+    View spot = glow(0x3838BDF8, 620);
+    c.addView(spot, new FrameLayout.LayoutParams(dp(620), dp(620), Gravity.CENTER));
     spot.setTranslationY(-dp(28));
 
     LinearLayout col = new LinearLayout(this);
@@ -569,6 +588,7 @@ public class Home extends Activity {
     testBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
     GradientDrawable testBg = new GradientDrawable();
     testBg.setColor(0xCC0369A1);
+    testBg.setStroke(1, 0x5538BDF8);
     testBg.setCornerRadius(dp(14));
     testBtn.setBackground(testBg);
     press(testBtn);
@@ -585,7 +605,8 @@ public class Home extends Activity {
     resetBtn.setGravity(Gravity.CENTER);
     resetBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
     GradientDrawable resetBg = new GradientDrawable();
-    resetBg.setColor(0xCC991B1B);
+    resetBg.setColor(0xCC7F1D1D);
+    resetBg.setStroke(1, 0x55FCA5A5);
     resetBg.setCornerRadius(dp(14));
     resetBtn.setBackground(resetBg);
     press(resetBtn);
@@ -667,7 +688,8 @@ public class Home extends Activity {
     t.setText(label);
     t.setPadding(dp(18), dp(10), dp(18), dp(10));
     GradientDrawable cb = new GradientDrawable();
-    cb.setColor(0x26FFFFFF);
+    cb.setColor(0xCC1E293B);
+    cb.setStroke(1, 0x3894A3B8);
     cb.setCornerRadius(dp(14));
     t.setBackground(cb);
     press(t);
@@ -922,9 +944,10 @@ public class Home extends Activity {
     LinearLayout b = new LinearLayout(this);
     b.setOrientation(LinearLayout.VERTICAL);
     b.setGravity(Gravity.CENTER);
-    GradientDrawable g = new GradientDrawable();
-    g.setColor(0x1AFFFFFF);
-    g.setStroke(1, LINE);
+    GradientDrawable g = new GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[]{0xE6141C2E, 0xF20A0F1C});
+    g.setStroke(1, 0x3894A3B8);
     g.setCornerRadius(dp(18));
     b.setBackground(g);
     TextView v = text(24, TXT, "sans-serif-medium");
@@ -1253,8 +1276,8 @@ public class Home extends Activity {
     sp.setGravity(Gravity.CENTER);
     GradientDrawable sb = new GradientDrawable();
     sb.setShape(GradientDrawable.OVAL);
-    sb.setColor(0xF2111827);
-    sb.setStroke(dp(5), ACCENT);
+    sb.setColor(0xF20B1120);
+    sb.setStroke(dp(4), ACCENT);
     sp.setBackground(sb);
     sp.setElevation(dp(6));
     speedNum = text(34, TXT, "sans-serif-medium");
@@ -1332,7 +1355,7 @@ public class Home extends Activity {
     go.setText(R.string.where_to);
     go.setGravity(Gravity.CENTER);
     go.setPadding(dp(22), 0, dp(22), 0);
-    GradientDrawable gb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFFFF4D6D, 0xFFE11D48});
+    GradientDrawable gb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFF0284C7, 0xFF2563EB});
     gb.setCornerRadius(dp(16));
     go.setBackground(gb);
     go.setOnClickListener(v -> openWhereToDialog());
@@ -1348,12 +1371,17 @@ public class Home extends Activity {
   View buildMedia() {
     FrameLayout c = new FrameLayout(this);
     clip(c, dp(26));
-    c.setBackgroundColor(0xFF1F1235);
+    GradientDrawable mediaBg = new GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[]{0xFF111827, 0xFF090D16});
+    mediaBg.setStroke(dp(1), LINE);
+    mediaBg.setCornerRadius(dp(26));
+    c.setBackground(mediaBg);
     mBg = new ImageView(this);
     mBg.setScaleType(ImageView.ScaleType.CENTER_CROP);
     c.addView(mBg, new FrameLayout.LayoutParams(-1, -1));
     View shade = new View(this);
-    shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x55000000, 0x99000000, 0xDD000000}));
+    shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x66060913, 0xB3090D16, 0xEB060913}));
     c.addView(shade, new FrameLayout.LayoutParams(-1, -1));
     c.setOnClickListener(v -> openPlayer());
 
@@ -1367,7 +1395,8 @@ public class Home extends Activity {
     mArt = new ImageView(this);
     mArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
     GradientDrawable ab = new GradientDrawable();
-    ab.setColor(0x33FFFFFF);
+    ab.setColor(0x2694A3B8);
+    ab.setStroke(1, 0x3894A3B8);
     ab.setCornerRadius(dp(18));
     mArt.setBackground(ab);
     clip(mArt, dp(18));
@@ -1392,12 +1421,12 @@ public class Home extends Activity {
 
     mBarBox = new FrameLayout(this);
     GradientDrawable track = new GradientDrawable();
-    track.setColor(0x33FFFFFF);
+    track.setColor(0x3394A3B8);
     track.setCornerRadius(dp(3));
     mBarBox.setBackground(track);
     mBar = new View(this);
     GradientDrawable fill = new GradientDrawable();
-    fill.setColor(Color.WHITE);
+    fill.setColor(0xFF38BDF8);
     fill.setCornerRadius(dp(3));
     mBar.setBackground(fill);
     mBar.setPivotX(0);
@@ -1443,7 +1472,7 @@ public class Home extends Activity {
     return c;
   }
 
-  // ---------- shortcuts (sidebar) ----------
+  // ---------- shortcuts (scrollable sidebar: 8 slots) ----------
 
   String[][] favsCache;
 
@@ -1452,7 +1481,7 @@ public class Home extends Activity {
     String raw = getSharedPreferences("home", MODE_PRIVATE).getString("favs2", null);
     String[][] out = new String[SLOTS][];
     if (raw == null) {
-      for (int i = 0; i < SLOTS; i++)
+      for (int i = 0; i < SLOTS && i < DEFAULTS.length; i++)
         for (String[] c : DEFAULTS[i])
           if (launchIntent(c[0], c[1]) != null) { out[i] = new String[]{pmLabel(c[0]), c[0], c[1]}; break; }
       return favsCache = out;
@@ -1493,11 +1522,17 @@ public class Home extends Activity {
       final boolean empty = ic == null;
       ImageView v = new ImageView(this);
       v.setImageDrawable(empty ? new Plus() : ic);
-      v.setPadding(dp(8), dp(8), dp(8), dp(8));
-      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(80), dp(80));
-      lp.topMargin = dp(6);
+      v.setPadding(dp(10), dp(10), dp(10), dp(10));
+      GradientDrawable slotBg = new GradientDrawable();
+      slotBg.setShape(GradientDrawable.OVAL);
+      slotBg.setColor(empty ? 0x1A94A3B8 : 0x261E293B);
+      slotBg.setStroke(1, empty ? 0x2694A3B8 : 0x4094A3B8);
+      v.setBackground(slotBg);
+      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(74), dp(74));
+      lp.topMargin = dp(8);
+      lp.bottomMargin = (s == SLOTS - 1) ? dp(8) : 0;
       dockApps.addView(v, lp);
-      if (empty) v.setAlpha(0.6f);
+      if (empty) v.setAlpha(0.65f);
       v.setOnClickListener(x -> { if (empty) openDrawer(slot); else open(pkg, act); });
       v.setOnLongClickListener(x -> { openDrawer(slot); return true; });
       press(v);
@@ -1519,7 +1554,7 @@ public class Home extends Activity {
     Collections.sort(idx, (a, b) -> names.get(a).compareToIgnoreCase(names.get(b)));
 
     drawer = new FrameLayout(this);
-    drawer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF1E1B4B, 0xFF3B0D4F, 0xFF4A0E2E}));
+    drawer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF060913, 0xFF0F172A, 0xFF1E1B4B}));
     drawer.setOnClickListener(v -> closeDrawer());
     LinearLayout box = new LinearLayout(this);
     box.setOrientation(LinearLayout.VERTICAL);
@@ -1883,7 +1918,7 @@ public class Home extends Activity {
     areaGo.setText(R.string.area_download);
     areaGo.setGravity(Gravity.CENTER);
     areaGo.setPadding(dp(20), 0, dp(20), 0);
-    GradientDrawable gb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFFFF4D6D, 0xFFE11D48});
+    GradientDrawable gb = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFF0284C7, 0xFF2563EB});
     gb.setCornerRadius(dp(14));
     areaGo.setBackground(gb);
     areaGo.setOnClickListener(v -> { if (areaOk) askAreaName(); });
@@ -2135,7 +2170,8 @@ public class Home extends Activity {
   TextView choice(String label, boolean on) {
     TextView t = chip(label);
     GradientDrawable g = new GradientDrawable();
-    g.setColor(on ? ACCENT : 0x26FFFFFF);
+    g.setColor(on ? 0xFF0284C7 : 0xCC1E293B);
+    g.setStroke(1, on ? 0xFF38BDF8 : 0x3894A3B8);
     g.setCornerRadius(dp(14));
     t.setBackground(g);
     return t;
@@ -2462,7 +2498,7 @@ public class Home extends Activity {
         final int min = (int) Math.round(day.getJSONArray("temperature_2m_min").getDouble(0));
         ui.post(() -> {
           if (testWeatherOverride) return;
-          wIc.kind = code == 0 ? Glyph.SUN : (code >= 51 ? Glyph.RAIN : Glyph.CLOUD);
+          wIc.kind = code == 0 ? Glyph.SUN : (code >= 71 && code <= 86 ? Glyph.SNOW : (code >= 51 ? Glyph.RAIN : Glyph.CLOUD));
           wIc.invalidateSelf();
           String extra = "   ↑" + max + "° ↓" + min + "°";
           android.text.SpannableString sp = new android.text.SpannableString(t + "°" + extra);
@@ -2515,28 +2551,31 @@ public class Home extends Activity {
 
   TextView wifiVal, wifiSub, btVal, btSub, wVal, wSub;
   Glyph wifiIc, btIc, wIc;
-  GradientDrawable wifiBg, btBg;
+  GradientDrawable wifiBg, btBg, weatherBg;
   final java.util.Set<String> btNames = new java.util.LinkedHashSet<>();
 
   void buildStatus() {
     wifiIc = new Glyph(Glyph.WIFI);
     btIc = new Glyph(Glyph.BT);
     wIc = new Glyph(Glyph.CLOUD);
-    wifiBg = circleBg(0xFF3B82F6);
-    btBg = circleBg(0xFF6366F1);
+    wifiBg = circleBg(0xFF1E293B, 0xFF38BDF8);
+    btBg = circleBg(0xFF1E293B, 0xFF818CF8);
+    weatherBg = circleBg(0xFF1E293B, 0xFFFBBF24);
     View w = statusTile(wifiBg, wifiIc, getString(R.string.wifi), 0);
     View b = statusTile(btBg, btIc, getString(R.string.bluetooth), 1);
-    View t = statusTile(circleBg(0xFFF59E0B), wIc, "--°", 2);
+    View t = statusTile(weatherBg, wIc, "--°", 2);
     w.setOnClickListener(v -> { if (!start(new Intent("android.settings.panel.action.WIFI"))) start(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)); });
     b.setOnClickListener(v -> { if (!open("com.jancar.bluetooth", "com.jancar.bluetooth.activity.MainActivity")) start(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); });
     t.setOnClickListener(v -> { testWeatherOverride = false; lastWeatherAt = 0; maybeWeather(); });
     wSub.setText(R.string.weather_searching);
   }
 
-  GradientDrawable circleBg(int color) {
-    GradientDrawable g = new GradientDrawable();
+  GradientDrawable circleBg(int fillColor, int strokeColor) {
+    GradientDrawable g = new GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[]{fillColor, 0xFF090D16});
     g.setShape(GradientDrawable.OVAL);
-    g.setColor(color);
+    g.setStroke(dp(1.5f), strokeColor);
     return g;
   }
 
@@ -2548,7 +2587,7 @@ public class Home extends Activity {
     ImageView iv = new ImageView(this);
     iv.setBackground(bg);
     iv.setImageDrawable(icon);
-    iv.setPadding(dp(16), dp(16), dp(16), dp(16));
+    iv.setPadding(dp(15), dp(15), dp(15), dp(15));
     iv.setElevation(dp(6));
     q.addView(iv, new LinearLayout.LayoutParams(dp(68), dp(68)));
     TextView v = text(16, TXT, "sans-serif-medium");
@@ -2624,7 +2663,7 @@ public class Home extends Activity {
     }
     wifiSub.setText(!on ? getString(R.string.state_off) : ssid == null ? getString(R.string.wifi_no_network) : ssid);
     wifiIc.off = !on || ssid == null;
-    wifiBg.setColor(wifiIc.off ? 0x40FFFFFF : 0xFF3B82F6);
+    wifiBg.setStroke(dp(1.5f), wifiIc.off ? 0x4494A3B8 : 0xFF38BDF8);
     wifiIc.invalidateSelf();
 
     android.bluetooth.BluetoothAdapter ad = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
@@ -2633,7 +2672,7 @@ public class Home extends Activity {
     String dev = btNames.isEmpty() ? null : btNames.iterator().next();
     btSub.setText(!bt ? getString(R.string.state_off) : dev == null ? getString(R.string.bt_none_connected) : dev);
     btIc.off = !bt || dev == null;
-    btBg.setColor(!bt ? 0x40FFFFFF : dev == null ? 0x806366F1 : 0xFF6366F1);
+    btBg.setStroke(dp(1.5f), !bt ? 0x4494A3B8 : dev == null ? 0x80818CF8 : 0xFF818CF8);
     btIc.invalidateSelf();
   }
 
@@ -3007,10 +3046,11 @@ public class Home extends Activity {
   LinearLayout glassBg(int radius) {
     LinearLayout c = new LinearLayout(this);
     c.setOrientation(LinearLayout.VERTICAL);
-    GradientDrawable d = new GradientDrawable();
-    d.setColor(GLASS);
+    GradientDrawable d = new GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[]{0xE6111827, 0xF2090D16});
     d.setCornerRadius(radius);
-    d.setStroke(1, LINE);
+    d.setStroke(dp(1), LINE);
     c.setBackground(d);
     return c;
   }
@@ -3092,19 +3132,23 @@ public class Home extends Activity {
   static class Btn extends View {
     static final int PREV = 0, PLAY = 1, PAUSE = 2, NEXT = 3;
     int kind;
-    final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), bg = new Paint(Paint.ANTI_ALIAS_FLAG), rim = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Path path = new Path();
     Btn(Context c, int kind, boolean filled) {
       super(c);
       this.kind = kind;
-      p.setColor(filled ? 0xFF111827 : Color.WHITE);
-      bg.setColor(filled ? Color.WHITE : 0x26FFFFFF);
+      p.setColor(filled ? 0xFF090D16 : 0xFFF8FAFC);
+      bg.setColor(filled ? 0xFFF8FAFC : 0xFF1E293B);
+      rim.setStyle(Paint.Style.STROKE);
+      rim.setStrokeWidth(1.5f);
+      rim.setColor(filled ? 0x8038BDF8 : 0x4094A3B8);
       setClickable(true);
     }
     void setKind(int k) { if (k != kind) { kind = k; invalidate(); } }
     @Override protected void onDraw(Canvas c) {
       float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2;
-      c.drawCircle(cx, cy, r, bg);
+      c.drawCircle(cx, cy, r - 1f, bg);
+      c.drawCircle(cx, cy, r - 1f, rim);
       float s = r * 0.4f;
       path.reset();
       if (kind == PLAY) {
@@ -3134,7 +3178,7 @@ public class Home extends Activity {
   static class Dots extends Shape {
     @Override public void draw(Canvas c) {
       float w = getBounds().width(), h = getBounds().height();
-      p.setColor(Color.WHITE);
+      p.setColor(0xFFE2E8F0);
       float r = w * 0.085f;
       for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)
         c.drawCircle(getBounds().left + w * (0.18f + 0.32f * i), getBounds().top + h * (0.18f + 0.32f * j), r, p);
@@ -3145,7 +3189,7 @@ public class Home extends Activity {
     @Override public void draw(Canvas c) {
       float w = getBounds().width(), h = getBounds().height(), x = getBounds().left, y = getBounds().top;
       p.setStyle(Paint.Style.STROKE);
-      p.setColor(0xCCFFFFFF);
+      p.setColor(0xCC94A3B8);
       p.setStrokeWidth(w * 0.07f);
       p.setStrokeCap(Paint.Cap.ROUND);
       c.drawLine(x + w * 0.5f, y + h * 0.28f, x + w * 0.5f, y + h * 0.72f, p);
@@ -3190,7 +3234,7 @@ public class Home extends Activity {
   static class Note extends Shape {
     @Override public void draw(Canvas c) {
       float w = getBounds().width(), h = getBounds().height(), x = getBounds().left, y = getBounds().top;
-      p.setColor(0xCCFFFFFF);
+      p.setColor(0xCC94A3B8);
       c.drawCircle(x + w * 0.36f, y + h * 0.7f, w * 0.14f, p);
       c.drawRect(x + w * 0.46f, y + h * 0.2f, x + w * 0.5f, y + h * 0.7f, p);
       Path t = new Path();
@@ -3200,66 +3244,88 @@ public class Home extends Activity {
   }
 
   static class Glyph extends Shape {
-    static final int WIFI = 0, BT = 1, SUN = 2, CLOUD = 3, RAIN = 4;
+    static final int WIFI = 0, BT = 1, SUN = 2, CLOUD = 3, RAIN = 4, SNOW = 5;
     int kind;
     boolean off;
+    final Path path = new Path();
     Glyph(int k) { kind = k; }
     @Override public void draw(Canvas c) {
       float w = getBounds().width(), h = getBounds().height(), x = getBounds().left, y = getBounds().top;
-      p.setColor(off ? 0xB3FFFFFF : Color.WHITE);
+      p.setColor(off ? 0x8094A3B8 : 0xFFF8FAFC);
       p.setStrokeCap(Paint.Cap.ROUND);
       p.setStrokeJoin(Paint.Join.ROUND);
       if (kind == WIFI) {
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(w * 0.09f);
-        float cx = x + w / 2, cy = y + h * 0.82f;
+        p.setStrokeWidth(w * 0.085f);
+        float cx = x + w / 2, cy = y + h * 0.80f;
         for (int i = 1; i <= 3; i++) {
-          float r = w * 0.2f * i;
+          float r = w * 0.19f * i;
           c.drawArc(cx - r, cy - r, cx + r, cy + r, 225, 90, false, p);
         }
         p.setStyle(Paint.Style.FILL);
-        c.drawCircle(cx, cy, w * 0.07f, p);
-        if (off) { p.setStyle(Paint.Style.STROKE); c.drawLine(x + w * 0.15f, y + h * 0.15f, x + w * 0.85f, y + h * 0.85f, p); }
+        c.drawCircle(cx, cy, w * 0.068f, p);
+        if (off) {
+          p.setStyle(Paint.Style.STROKE);
+          p.setColor(0x99F87171);
+          c.drawLine(x + w * 0.18f, y + h * 0.18f, x + w * 0.82f, y + h * 0.82f, p);
+        }
       } else if (kind == BT) {
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(w * 0.08f);
-        Path t = new Path();
-        t.moveTo(x + w * 0.28f, y + h * 0.3f);
-        t.lineTo(x + w * 0.7f, y + h * 0.68f);
-        t.lineTo(x + w * 0.5f, y + h * 0.88f);
-        t.lineTo(x + w * 0.5f, y + h * 0.12f);
-        t.lineTo(x + w * 0.7f, y + h * 0.32f);
-        t.lineTo(x + w * 0.28f, y + h * 0.7f);
-        c.drawPath(t, p);
+        p.setStrokeWidth(w * 0.078f);
+        path.reset();
+        path.moveTo(x + w * 0.30f, y + h * 0.31f);
+        path.lineTo(x + w * 0.69f, y + h * 0.67f);
+        path.lineTo(x + w * 0.50f, y + h * 0.86f);
+        path.lineTo(x + w * 0.50f, y + h * 0.14f);
+        path.lineTo(x + w * 0.69f, y + h * 0.33f);
+        path.lineTo(x + w * 0.30f, y + h * 0.69f);
+        c.drawPath(path, p);
       } else if (kind == SUN) {
+        float cx = x + w * 0.5f, cy = y + h * 0.5f;
         p.setStyle(Paint.Style.FILL);
-        float cx = x + w / 2, cy = y + h / 2;
-        c.drawCircle(cx, cy, w * 0.2f, p);
+        p.setColor(0x40FBBF24);
+        c.drawCircle(cx, cy, w * 0.34f, p);
+        p.setColor(0xFFFDE047);
+        c.drawCircle(cx, cy, w * 0.21f, p);
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(w * 0.07f);
+        p.setStrokeWidth(w * 0.065f);
+        p.setColor(0xFFFEF08A);
         for (int i = 0; i < 8; i++) {
           double a = Math.PI / 4 * i;
-          c.drawLine(cx + (float) Math.cos(a) * w * 0.32f, cy + (float) Math.sin(a) * w * 0.32f, cx + (float) Math.cos(a) * w * 0.45f, cy + (float) Math.sin(a) * w * 0.45f, p);
+          c.drawLine(cx + (float) Math.cos(a) * w * 0.30f, cy + (float) Math.sin(a) * w * 0.30f,
+              cx + (float) Math.cos(a) * w * 0.43f, cy + (float) Math.sin(a) * w * 0.43f, p);
         }
       } else {
+        float by = (kind == RAIN || kind == SNOW) ? y + h * 0.53f : y + h * 0.64f;
         p.setStyle(Paint.Style.FILL);
-        float by = kind == RAIN ? y + h * 0.55f : y + h * 0.66f;
-        c.drawCircle(x + w * 0.36f, by - h * 0.06f, w * 0.17f, p);
-        c.drawCircle(x + w * 0.58f, by - h * 0.14f, w * 0.22f, p);
-        c.drawRoundRect(x + w * 0.14f, by - h * 0.08f, x + w * 0.86f, by + h * 0.12f, h * 0.1f, h * 0.1f, p);
+        p.setColor(0x3338BDF8);
+        c.drawCircle(x + w * 0.50f, by - h * 0.04f, w * 0.34f, p);
+        p.setColor(0xFFF1F5F9);
+        c.drawCircle(x + w * 0.36f, by - h * 0.06f, w * 0.16f, p);
+        c.drawCircle(x + w * 0.57f, by - h * 0.13f, w * 0.21f, p);
+        c.drawRoundRect(x + w * 0.15f, by - h * 0.07f, x + w * 0.85f, by + h * 0.11f, h * 0.09f, h * 0.09f, p);
         if (kind == RAIN) {
           p.setStyle(Paint.Style.STROKE);
-          p.setStrokeWidth(w * 0.06f);
+          p.setColor(0xFF38BDF8);
+          p.setStrokeWidth(w * 0.058f);
           for (int i = 0; i < 3; i++) {
-            float lx = x + w * (0.32f + 0.18f * i);
-            c.drawLine(lx, y + h * 0.75f, lx - w * 0.05f, y + h * 0.9f, p);
+            float lx = x + w * (0.33f + 0.17f * i);
+            c.drawLine(lx, y + h * 0.72f, lx - w * 0.05f, y + h * 0.87f, p);
+          }
+        } else if (kind == SNOW) {
+          p.setStyle(Paint.Style.FILL);
+          p.setColor(0xFFBAE6FD);
+          for (int i = 0; i < 3; i++) {
+            float sx = x + w * (0.32f + 0.18f * i);
+            float sy = y + h * (i == 1 ? 0.83f : 0.76f);
+            c.drawCircle(sx, sy, w * 0.045f, p);
           }
         }
       }
     }
   }
 
-  // ================= Sürüş yolu ve hava efektleri =================
+  // ================= Sürüş yolu ve premium hava efektleri (2GB RAM dostu, zero-GC) =================
 
   class RoadMotionView extends View {
     static final int FX_NONE = 0;
@@ -3268,26 +3334,37 @@ public class Home extends Activity {
     static final int FX_FOG = 3;
 
     final Paint roadFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint roadSheen = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonLine = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint horizonGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonBadgeBg = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonBadgeBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonSpeedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint centerDash = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint curbStone = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint curbBevel = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint curbShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint sideLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint rainPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint snowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint snowHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint fogPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint.FontMetrics speedFm = new Paint.FontMetrics();
+    final Path roadPath = new Path();
+    final Path stonePath = new Path();
+    final Path bevelPath = new Path();
+    final Path shadowPath = new Path();
     final java.util.Random rng = new java.util.Random(42L);
 
-    final float[] rx = new float[52];
-    final float[] ry = new float[52];
-    final float[] rspeed = new float[52];
-    final float[] rsize = new float[52];
-    final float[] rphase = new float[52];
+    final float[] rx = new float[44];
+    final float[] ry = new float[44];
+    final float[] rspeed = new float[44];
+    final float[] rsize = new float[44];
+    final float[] rphase = new float[44];
 
     float phase = 0f, speedMps = 0f;
+    float cachedW = -1f, cachedH = -1f;
+    android.graphics.LinearGradient cachedAsphalt, cachedSheen, cachedFog, cachedNightGlow;
     int weatherMode = FX_NONE;
     boolean headlightGlow = false;
     boolean frostyRoad = false;
@@ -3299,18 +3376,24 @@ public class Home extends Activity {
       setFocusable(false);
 
       roadFill.setStyle(Paint.Style.FILL);
+      roadSheen.setStyle(Paint.Style.FILL);
+
       horizonLine.setStyle(Paint.Style.STROKE);
       horizonLine.setStrokeCap(Paint.Cap.ROUND);
-      horizonLine.setColor(0x88CBD5E1);
+      horizonLine.setColor(0x9994A3B8);
+
+      horizonGlow.setStyle(Paint.Style.STROKE);
+      horizonGlow.setStrokeCap(Paint.Cap.ROUND);
+      horizonGlow.setColor(0x2838BDF8);
 
       horizonBadgeBg.setStyle(Paint.Style.FILL);
-      horizonBadgeBg.setColor(0xF20F172A);
+      horizonBadgeBg.setColor(0xF50B1120);
 
       horizonBadgeBorder.setStyle(Paint.Style.STROKE);
-      horizonBadgeBorder.setColor(0xCC38BDF8);
-      horizonBadgeBorder.setStrokeWidth(dp(1.6f));
+      horizonBadgeBorder.setColor(0xE638BDF8);
+      horizonBadgeBorder.setStrokeWidth(dp(1.8f));
 
-      horizonSpeedPaint.setColor(0xFFFFFFFF);
+      horizonSpeedPaint.setColor(0xFFF8FAFC);
       horizonSpeedPaint.setTextSize(dp(24f));
       horizonSpeedPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
       horizonSpeedPaint.setTextAlign(Paint.Align.CENTER);
@@ -3318,17 +3401,20 @@ public class Home extends Activity {
       centerDash.setStyle(Paint.Style.STROKE);
       centerDash.setStrokeCap(Paint.Cap.ROUND);
       curbStone.setStyle(Paint.Style.FILL);
+      curbBevel.setStyle(Paint.Style.FILL);
       curbShadow.setStyle(Paint.Style.FILL);
       sideLine.setStyle(Paint.Style.STROKE);
       sideLine.setStrokeCap(Paint.Cap.ROUND);
-      sideLine.setColor(0xFFF8FAFC);
+      sideLine.setColor(0xE6E2E8F0);
 
-      rainPaint.setColor(0xE093C5FD);
+      rainPaint.setColor(0xCC7DD3FC);
       rainPaint.setStyle(Paint.Style.STROKE);
       rainPaint.setStrokeCap(Paint.Cap.ROUND);
 
-      snowPaint.setColor(0xFAFFFFFF);
+      snowPaint.setColor(0xF2F8FAFC);
       snowPaint.setStyle(Paint.Style.FILL);
+      snowHaloPaint.setColor(0x33BAE6FD);
+      snowHaloPaint.setStyle(Paint.Style.FILL);
 
       fogPaint.setStyle(Paint.Style.FILL);
 
@@ -3376,6 +3462,32 @@ public class Home extends Activity {
       invalidate();
     }
 
+    void ensureShaders(float w, float h, float cx, float topY, float botY) {
+      if (w == cachedW && h == cachedH && cachedAsphalt != null) return;
+      cachedW = w;
+      cachedH = h;
+      cachedAsphalt = new android.graphics.LinearGradient(
+          cx, topY, cx, botY,
+          new int[]{0x730F172A, 0xCC111827, 0xF5070B14},
+          new float[]{0f, 0.52f, 1f},
+          android.graphics.Shader.TileMode.CLAMP);
+      cachedSheen = new android.graphics.LinearGradient(
+          cx - w * 0.18f, topY, cx + w * 0.18f, botY,
+          new int[]{0x0038BDF8, 0x2638BDF8, 0x0038BDF8},
+          new float[]{0f, 0.5f, 1f},
+          android.graphics.Shader.TileMode.CLAMP);
+      cachedFog = new android.graphics.LinearGradient(
+          0f, 0f, 0f, h,
+          new int[]{0x80CBD5E1, 0x5994A3B8, 0x8CE2E8F0},
+          new float[]{0f, 0.5f, 1f},
+          android.graphics.Shader.TileMode.CLAMP);
+      cachedNightGlow = new android.graphics.LinearGradient(
+          0f, 0f, 0f, h,
+          new int[]{0x1438BDF8, 0x00000000, 0x1C38BDF8},
+          new float[]{0f, 0.55f, 1f},
+          android.graphics.Shader.TileMode.CLAMP);
+    }
+
     @Override protected void onDraw(Canvas cv) {
       float w = getWidth(), h = getHeight();
       if (w <= 0 || h <= 0) return;
@@ -3385,6 +3497,7 @@ public class Home extends Activity {
       float botY = h * 0.84f;
       float topHalf = w * 0.14f;
       float botHalf = w * 0.42f;
+      ensureShaders(w, h, cx, topY, botY);
 
       long now = SystemClock.uptimeMillis();
       float dt = lastFrame > 0L ? Math.min(0.05f, (now - lastFrame) / 1000f) : 0.016f;
@@ -3394,23 +3507,25 @@ public class Home extends Activity {
       boolean drivingFast = effSpeed > 0.05f;
       boolean weatherAnim = weatherMode == FX_RAIN || weatherMode == FX_SNOW;
 
+      horizonGlow.setStrokeWidth(dp(5f));
+      cv.drawLine(w * 0.16f, topY, w * 0.84f, topY, horizonGlow);
       horizonLine.setStrokeWidth(dp(1.4f));
       cv.drawLine(w * 0.16f, topY, w * 0.84f, topY, horizonLine);
 
-      Path roadPath = new Path();
+      roadPath.reset();
       roadPath.moveTo(cx - topHalf, topY);
       roadPath.lineTo(cx + topHalf, topY);
       roadPath.lineTo(cx + botHalf, botY);
       roadPath.lineTo(cx - botHalf, botY);
       roadPath.close();
 
-      android.graphics.LinearGradient asphalt = new android.graphics.LinearGradient(
-          cx, topY, cx, botY,
-          new int[]{0x451E1B4B, 0x990F172A, 0xCC090D16},
-          new float[]{0f, 0.55f, 1f},
-          android.graphics.Shader.TileMode.CLAMP);
-      roadFill.setShader(asphalt);
+      roadFill.setShader(cachedAsphalt);
       cv.drawPath(roadPath, roadFill);
+
+      if (weatherMode == FX_RAIN || frostyRoad) {
+        roadSheen.setShader(cachedSheen);
+        cv.drawPath(roadPath, roadSheen);
+      }
 
       float span = botY - topY;
       int stoneCount = 11;
@@ -3429,40 +3544,54 @@ public class Home extends Activity {
 
           float edgeX0 = cx + side * (topHalf + (botHalf - topHalf) * p0);
           float edgeX1 = cx + side * (topHalf + (botHalf - topHalf) * p1);
-          float w0 = dp(8.0f) + dp(18.0f) * p0;
-          float w1 = dp(8.0f) + dp(18.0f) * p1;
+          float w0 = dp(8.5f) + dp(19.0f) * p0;
+          float w1 = dp(8.5f) + dp(19.0f) * p1;
 
           float outerX0 = edgeX0 + side * w0;
           float outerX1 = edgeX1 + side * w1;
 
           int idxMod = Math.floorMod(i, 2);
-          int alpha = Math.min(252, (int) (165f + p1 * 87f));
-          int baseRgb = (idxMod == 0) ? (frostyRoad || weatherMode == FX_SNOW ? 0xF0F9FF : 0xFFFFFF) : 0xFACC15;
+          int alpha = Math.min(252, (int) (175f + p1 * 77f));
+          int baseRgb = (idxMod == 0) ? (frostyRoad || weatherMode == FX_SNOW ? 0xE0F2FE : 0xF1F5F9) : 0xEAB308;
           curbStone.setColor((alpha << 24) | baseRgb);
 
-          Path stone = new Path();
-          stone.moveTo(edgeX0, y0);
-          stone.lineTo(outerX0, y0);
-          stone.lineTo(outerX1, y1);
-          stone.lineTo(edgeX1, y1);
-          stone.close();
-          cv.drawPath(stone, curbStone);
+          stonePath.reset();
+          stonePath.moveTo(edgeX0, y0);
+          stonePath.lineTo(outerX0, y0);
+          stonePath.lineTo(outerX1, y1);
+          stonePath.lineTo(edgeX1, y1);
+          stonePath.close();
+          cv.drawPath(stonePath, curbStone);
 
-          float shDx0 = side * (dp(3.0f) + dp(7.0f) * p0);
-          float shDx1 = side * (dp(3.0f) + dp(7.0f) * p1);
+          // 3D pah parlaması (üst iç kenar)
+          float bev0 = side * (dp(2.2f) + dp(4.5f) * p0);
+          float bev1 = side * (dp(2.2f) + dp(4.5f) * p1);
+          int bevelAlpha = Math.min(230, (int) (120f + p1 * 110f));
+          curbBevel.setColor((bevelAlpha << 24) | (idxMod == 0 ? 0xFFFFFF : 0xFEF08A));
+          bevelPath.reset();
+          bevelPath.moveTo(edgeX0, y0);
+          bevelPath.lineTo(edgeX0 + bev0, y0);
+          bevelPath.lineTo(edgeX1 + bev1, y1);
+          bevelPath.lineTo(edgeX1, y1);
+          bevelPath.close();
+          cv.drawPath(bevelPath, curbBevel);
+
+          // 3D dış derinlik gölgesi
+          float shDx0 = side * (dp(3.5f) + dp(8.0f) * p0);
+          float shDx1 = side * (dp(3.5f) + dp(8.0f) * p1);
           float shDy0 = -(dp(3.0f) + dp(7.0f) * p0);
           float shDy1 = -(dp(3.0f) + dp(7.0f) * p1);
-          int shadowAlpha = Math.min(220, (int) (110f + p1 * 110f));
-          int shadowRgb = (idxMod == 0) ? 0x090D16 : 0x451A03;
+          int shadowAlpha = Math.min(235, (int) (130f + p1 * 105f));
+          int shadowRgb = (idxMod == 0) ? 0x060913 : 0x422006;
           curbShadow.setColor((shadowAlpha << 24) | shadowRgb);
 
-          Path shadow = new Path();
-          shadow.moveTo(outerX0, y0);
-          shadow.lineTo(outerX0 + shDx0, y0 + shDy0);
-          shadow.lineTo(outerX1 + shDx1, y1 + shDy1);
-          shadow.lineTo(outerX1, y1);
-          shadow.close();
-          cv.drawPath(shadow, curbShadow);
+          shadowPath.reset();
+          shadowPath.moveTo(outerX0, y0);
+          shadowPath.lineTo(outerX0 + shDx0, y0 + shDy0);
+          shadowPath.lineTo(outerX1 + shDx1, y1 + shDy1);
+          shadowPath.lineTo(outerX1, y1);
+          shadowPath.close();
+          cv.drawPath(shadowPath, curbShadow);
         }
       }
 
@@ -3481,13 +3610,12 @@ public class Home extends Activity {
         float y0 = topY + span * p0;
         float y1 = topY + span * p1;
         int alpha = (int) Math.min(245f, 95f + p1 * 150f);
-        centerDash.setColor((alpha << 24) | (frostyRoad || weatherMode == FX_SNOW ? 0xE2F1FF : 0xF8FAFC));
+        centerDash.setColor((alpha << 24) | (frostyRoad || weatherMode == FX_SNOW ? 0xBAE6FD : 0xF8FAFC));
         centerDash.setStrokeWidth(Math.max(dp(2.5f), dp(3.0f) + dp(4.5f) * p1));
         cv.drawLine(cx, y0, cx, y1, centerDash);
       }
 
-      sideLine.setShader(null);
-      sideLine.setStrokeWidth(dp(3.8f));
+      sideLine.setStrokeWidth(dp(3.6f));
       cv.drawLine(cx - topHalf * 0.98f, topY, cx - botHalf * 0.98f, botY, sideLine);
       cv.drawLine(cx + topHalf * 0.98f, topY, cx + botHalf * 0.98f, botY, sideLine);
 
@@ -3503,34 +3631,25 @@ public class Home extends Activity {
       float pillTop = pillBottom - pillH;
       cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillBottom, dp(18f), dp(18f), horizonBadgeBg);
       cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillBottom, dp(18f), dp(18f), horizonBadgeBorder);
-      Paint.FontMetrics fm = horizonSpeedPaint.getFontMetrics();
-      float textBaseline = pillTop + pillH * 0.5f - (fm.ascent + fm.descent) * 0.5f;
+      horizonSpeedPaint.getFontMetrics(speedFm);
+      float textBaseline = pillTop + pillH * 0.5f - (speedFm.ascent + speedFm.descent) * 0.5f;
       cv.drawText(speedStr, cx, textBaseline, horizonSpeedPaint);
 
       if (weatherMode == FX_FOG) {
-        android.graphics.LinearGradient fogGrad = new android.graphics.LinearGradient(
-            0f, 0f, 0f, h,
-            new int[]{0x99E2E8F0, 0x7ACBD5E1, 0xA6E2E8F0},
-            new float[]{0f, 0.5f, 1f},
-            android.graphics.Shader.TileMode.CLAMP);
-        fogPaint.setShader(fogGrad);
+        fogPaint.setShader(cachedFog);
         cv.drawRect(0f, 0f, w, h, fogPaint);
       } else if (headlightGlow) {
-        fogPaint.setShader(new android.graphics.LinearGradient(
-            0f, 0f, 0f, h,
-            new int[]{0x14CBD5E1, 0x00000000, 0x1CCBD5E1},
-            new float[]{0f, 0.55f, 1f},
-            android.graphics.Shader.TileMode.CLAMP));
+        fogPaint.setShader(cachedNightGlow);
         cv.drawRect(0f, 0f, w, h, fogPaint);
       }
 
       if (weatherMode == FX_RAIN) {
-        rainPaint.setStrokeWidth(dp(2.2f));
+        rainPaint.setStrokeWidth(dp(2.0f));
         float tilt = dp(6.0f) + Math.min(dp(8f), effSpeed * 0.35f);
         for (int i = 0; i < rx.length; i++) {
           float x = rx[i] * w;
           float y = ry[i] * h;
-          float len = dp(20f) * rsize[i];
+          float len = dp(22f) * rsize[i];
           cv.drawLine(x, y, x - tilt, y + len, rainPaint);
           ry[i] += dt * (1.25f + rspeed[i] * 0.95f + effSpeed * 0.03f);
           rx[i] -= dt * (0.08f + effSpeed * 0.005f);
@@ -3543,7 +3662,9 @@ public class Home extends Activity {
           float y = ry[i] * h;
           rphase[i] += dt * (2.0f + rspeed[i]);
           float sway = (float) Math.sin(rphase[i]) * dp(11f);
-          cv.drawCircle(x + sway, y, dp(3.8f) * rsize[i], snowPaint);
+          float rad = dp(3.6f) * rsize[i];
+          cv.drawCircle(x + sway, y, rad * 1.9f, snowHaloPaint);
+          cv.drawCircle(x + sway, y, rad, snowPaint);
           ry[i] += dt * (0.34f + rspeed[i] * 0.25f + effSpeed * 0.01f);
           if (ry[i] > 1.05f) { ry[i] = -0.05f; rx[i] = rng.nextFloat(); }
         }
@@ -4036,8 +4157,6 @@ public class Home extends Activity {
                 pts.add(new GeoPoint(c.getDouble(1), c.getDouble(0)));
               }
             }
-            JSONObject legsObj = r0.optJSONArray("legs") != null && r0.optJSONArray("legs").length() > 0
-                ? r0.optJSONArray("legs").getJSONObject(0) : null;
             org.json.JSONArray legs = r0.optJSONArray("legs");
             if (legs != null) {
               for (int l = 0; l < legs.length(); l++) {
@@ -4344,21 +4463,27 @@ public class Home extends Activity {
 
   void syncWeatherIconKind(String s) {
     if (wIc == null) return;
-    int badgeBg = 0xFFF59E0B;
+    int badgeStroke = 0xFFFBBF24;
     int kind = Glyph.SUN;
-    if (s.contains("kar") || s.contains("snow") || s.contains("sleet") || s.contains("sis") || s.contains("fog") || s.contains("mist")
+    if (s.contains("kar") || s.contains("snow") || s.contains("sleet")) {
+      kind = Glyph.SNOW;
+      badgeStroke = 0xFF7DD3FC;
+    } else if (s.contains("sis") || s.contains("fog") || s.contains("mist")
         || s.contains("bulut") || s.contains("kapalı") || s.contains("cloud") || s.contains("overcast")) {
       kind = Glyph.CLOUD;
-      badgeBg = s.contains("kar") || s.contains("snow") ? 0xFF38BDF8 : 0xFF64748B;
+      badgeStroke = 0xFF94A3B8;
     } else if (s.contains("yağmur") || s.contains("sağanak") || s.contains("çise") || s.contains("fırtına")
         || s.contains("rain") || s.contains("drizzle") || s.contains("shower") || s.contains("thunder")) {
       kind = Glyph.RAIN;
-      badgeBg = 0xFF0284C7;
+      badgeStroke = 0xFF38BDF8;
     }
     wIc.kind = kind;
     wIc.invalidateSelf();
+    if (weatherBg != null) {
+      weatherBg.setStroke(dp(1.5f), badgeStroke);
+    }
     if (winterIconView != null) {
-      winterIconView.setBackground(circleBg(badgeBg));
+      winterIconView.setBackground(circleBg(0xFF1E293B, badgeStroke));
     }
   }
 
