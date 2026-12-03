@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name" translatable="false">ŞAHİN-Launcher</string>
+  <string name="osm_attribution">© OpenStreetMap contributors</string>
+
+  <!-- map -->
+  <string name="you_are_on">BULUNDUĞUNUZ YOL</string>
+  <string name="searching_gps">GPS aranıyor…</string>
+  <string name="gps_off">GPS kapalı</string>
+  <string name="gps_off_label">GPS KAPALI</string>
+  <string name="gps_searching_label">GPS ARANIYOR</string>
+  <string name="gps_last_position_label">SON KONUM</string>
+  <plurals name="satellites">
+    <item quantity="one">%d UYDU</item>
+    <item quantity="other">%d UYDU</item>
+  </plurals>
+  <string name="no_location_permission">Konum izni yok</string>
+  <string name="offline_last_street">SON BİLİNEN SOKAK</string>
+  <string name="streets_imported">Çevrimdışı sokak dosyası yüklendi.</string>
+  <string name="streets_invalid">Geçersiz streets.bin dosyası.</string>
+  <string name="where_to">Nereye?</string>
+
+  <!-- quick tiles -->
+  <string name="wifi">Wi-Fi</string>
+  <string name="bluetooth">Bluetooth</string>
+  <string name="state_off">Kapalı</string>
+  <string name="wifi_connected">Bağlı</string>
+  <string name="wifi_no_network">Ağ Yok</string>
+  <string name="bt_device">Bluetooth Cihazı</string>
+  <string name="bt_none_connected">Cihaz yok</string>
+  <string name="weather_searching">Hava durumu…</string>
+  <string name="weather_clear">Açık</string>
+  <string name="weather_partly_cloudy">Parçalı Bulutlu</string>
+  <string name="weather_overcast">Kapalı</string>
+  <string name="weather_fog">Sisli</string>
+  <string name="weather_thunderstorm">Fırtına</string>
+  <string name="weather_showers">Sağanak</string>
+  <string name="weather_rain">Yağmurlu</string>
+  <string name="weather_snow">Karlı</string>
+  <string name="weather_sleet">Sulu Kar</string>
+  <string name="weather_drizzle">Çiseleyen</string>
+
+  <!-- car -->
+  <string name="car_label">ARABAM</string>
+  <string name="car_default_name">Fiat Linea 2012</string>
+  <string name="car_default_details">16 ALJ 169 • Beyaz</string>
+  <string name="car_edit">Düzenle</string>
+  <string name="car_edit_title">Araç Bilgileri</string>
+  <string name="car_name_hint">Araç adı</string>
+  <string name="car_details_hint">Plaka / renk</string>
+  <string name="car_choose_photo">Fotoğraf Seç</string>
+  <string name="car_remove_photo">Fotoğrafı Kaldır</string>
+  <string name="car_photo_error">Fotoğraf kaydedilemedi</string>
+  <string name="car_no_gallery">Galeri bulunamadı</string>
+
+  <!-- trip -->
+  <string name="vehicle_data">Araç Verisi</string>
+  <string name="save">Kaydet</string>
+  <string name="cancel">İptal</string>
+  <string name="close">Kapat</string>
+  <string name="trip">YOLCULUK</string>
+  <string name="driving">SÜRÜŞ</string>
+  <string name="top_speed">EN YÜKSEK HIZ</string>
+  <string name="total">TOPLAM</string>
+  <string name="trip_none">Aktif yolculuk yok</string>
+  <string name="trip_since">Başlangıç: %1$s</string>
+
+  <!-- settings -->
+  <string name="settings">Ayarlar</string>
+  <string name="settings_units">BİRİMLER</string>
+  <string name="units_metric">km/h • km</string>
+  <string name="units_imperial">mph • mil</string>
+  <string name="settings_panel">SAĞ PANEL GENİŞLİĞİ</string>
+  <string name="panel_auto">Otomatik</string>
+  <string name="panel_medium">Orta</string>
+  <string name="panel_small">Dar</string>
+  <string name="panel_hidden">Gizli</string>
+  <string name="settings_offline_maps">ÇEVRİMDIŞI HARİTALAR</string>
+  <string name="offline_none">İndirilmiş harita yok</string>
+  <string name="offline_area_info">%1$s • %2$s%3$s</string>
+  <string name="offline_other_server">Farklı sunucu</string>
+  <string name="offline_show">Göster</string>
+  <string name="offline_delete">Sil</string>
+  <string name="offline_delete_confirm">Silinsin mi?</string>
+  <string name="offline_choose_area">Bölge Seç</string>
+  <string name="offline_downloading">İndiriliyor... %%%2$d</string>
+  <string name="offline_failed">İndirilemedi</string>
+  <string name="offline_partial">Kısmen indirildi</string>
+  <string name="offline_done">İndirildi</string>
+  <string name="offline_cancel_confirm">İptal edilsin mi?</string>
+  <string name="offline_stop">Durdur</string>
+  <string name="offline_keep">Devam Et</string>
+  <string name="detail_low">Düşük</string>
+  <string name="detail_medium">Orta</string>
+  <string name="detail_high">Yüksek</string>
+  <string name="detail_max">En Yüksek</string>
+  <string name="settings_server">HARİTA SUNUCUSU</string>
+  <string name="server_osm">OSM (Varsayılan)</string>
+  <string name="server_desc">Kendi sunucunuz veya çevrimdışı indirmeye izin veren sağlayıcı daha büyük alanları indirmenizi sağlar.</string>
+  <string name="server_hint">Kendi sunucunuz veya çevrimdışı indirmeye izin veren sağlayıcı daha büyük alanları indirmenizi sağlar.</string>
+  <string name="server_help">Döşeme URL şablonunu girin (z, x, y ve isteğe bağlı s değerleriyle). Açık bırakmak varsayılan OpenStreetMap\'i kullanır.</string>
+  <string name="server_invalid">Geçerli bir http(s) URL\'si girin ve z, x, y değerlerini ekleyin.</string>
+  <string name="server_osm_short">OSM Varsayılanı</string>
+  <string name="server_change">Sunucuyu Değiştir</string>
+  <string name="server_title">Sunucu URL</string>
+  <string name="offline_streets">ÇEVRİMDIŞI SOKAK İSİMLERİ</string>
+  <string name="offline_streets_desc">İnternet olmadan sokak isimlerini göstermek için bölgeniz için oluşturulmuş streets.bin dosyasını yükleyin (README\'ye bakın).</string>
+  <string name="settings_streets">ÇEVRİMDIŞI SOKAK İSİMLERİ</string>
+  <string name="settings_streets_hint">İnternet olmadan sokak isimlerini göstermek için bölgeniz için oluşturulmuş streets.bin dosyasını yükleyin (README\'ye bakın).</string>
+  <string name="settings_streets_import">streets.bin İçe Aktar...</string>
+  <string name="import_streets_bin">streets.bin İçe Aktar...</string>
+  <string name="area_title">ÇEVRİMDIŞI HARİTA • ALANI ÇERÇEVEYE SIĞDIRMAK İÇİN HARİTAYI KAYDIRIN VE YAKINLAŞTIRIN</string>
+  <string name="area_search_hint">Şehir veya yer ara</string>
+  <string name="area_search">Ara</string>
+  <string name="area_download">İndir</string>
+  <string name="area_not_found">Konum bulunamadı.</string>
+  <string name="area_name_title">Çevrimdışı Alan Adı</string>
+  <string name="area_name_hint">Örn. Bozüyük - Eskişehir</string>
+  <string name="area_default_name">Alan %1$d</string>
+  <string name="area_size">Yaklaşık %1$s karo (%2$s)</string>
+  <string name="area_detail">Detay: %1$s</string>
+  <string name="too_big_for_osm">OpenStreetMap sunucuları için çok büyük. Yakınlaştırın, detayı düşürün veya Ayarlar\'dan kendi harita sunucunuzu ayarlayın.</string>
+  <string name="area_osm_limit">OpenStreetMap sunucuları için çok büyük. Yakınlaştırın, detayı düşürün veya Ayarlar\'dan kendi harita sunucunuzu ayarlayın.</string>
+  <string name="area_too_big">Seçilen alan çok büyük (karo sınırını aşıyor). Yakınlaştırın veya detayı düşürün.</string>
+
+  <!-- media -->
+  <string name="media_music">MÜZİK</string>
+  <string name="media_playing">ÇALIYOR • %1$s</string>
+  <string name="media_paused">DURAKLATILDI • %1$s</string>
+  <string name="media_last_played">SON ÇALAN • %1$s</string>
+  <string name="media_need_access">Bildirim erişimi gerekli</string>
+  <string name="media_tap_to_allow">Bildirim erişimine izin verin</string>
+  <string name="media_bluetooth">Bluetooth Ses</string>
+  <string name="media_bluetooth_hint">Telefon üzerinden çalınıyor</string>
+  <string name="media_nothing_playing">Çalan parça yok</string>
+  <string name="media_tap_to_open">Oynatıcıyı açmak için dokunun</string>
+
+  <!-- apps -->
+  <string name="all_apps">Tüm Uygulamalar</string>
+  <string name="choose_shortcut_app">Kısayol Uygulaması Seç</string>
+  <string name="remove_shortcut">Kısayolu Kaldır</string>
+</resources>
