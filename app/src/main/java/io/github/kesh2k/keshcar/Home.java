@@ -13,6 +13,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -469,6 +471,11 @@ public class Home extends Activity {
         carFrame.addView(roadView, idx, new FrameLayout.LayoutParams(-1, -1));
       }
       roadView.setVisibility(page == 1 ? View.VISIBLE : View.INVISIBLE);
+      if (carImg != null) {
+        carImg.bringToFront();
+        carImg.setAlpha(1f);
+        carImg.setElevation(dp(8));
+      }
       roadView.invalidate();
     }
   }
@@ -516,13 +523,14 @@ public class Home extends Activity {
     FrameLayout c = new FrameLayout(this);
     c.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF0F172A, 0xFF1E1B4B, 0xFF0B1020}));
     c.setClickable(true);
-    View spot = glow(0x5594A3B8, 620);
-    c.addView(spot, new FrameLayout.LayoutParams(dp(620), dp(620), Gravity.CENTER));
-    spot.setTranslationY(-dp(40));
+    View spot = glow(0x66CBD5E1, 640);
+    c.addView(spot, new FrameLayout.LayoutParams(dp(640), dp(640), Gravity.CENTER));
+    spot.setTranslationY(-dp(28));
 
     LinearLayout col = new LinearLayout(this);
     col.setOrientation(LinearLayout.VERTICAL);
     col.setPadding(dp(26), dp(42), dp(26), dp(20));
+    col.setElevation(dp(12));
     c.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
     LinearLayout head = new LinearLayout(this);
@@ -594,22 +602,32 @@ public class Home extends Activity {
       final Paint sh = new Paint(Paint.ANTI_ALIAS_FLAG);
       @Override protected void onDraw(Canvas cv) {
         float w = getWidth(), h = getHeight();
-        sh.setShader(new android.graphics.RadialGradient(w / 2, h / 2, w / 2, 0xAA000000, 0x00000000, android.graphics.Shader.TileMode.CLAMP));
+        sh.setShader(new android.graphics.RadialGradient(w / 2, h / 2, w / 2, 0xCC000000, 0x00000000, android.graphics.Shader.TileMode.CLAMP));
         cv.save();
         cv.scale(1f, h / w, w / 2, h / 2);
         cv.drawCircle(w / 2, h / 2, w / 2, sh);
         cv.restore();
       }
     };
-    FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(-1, dp(46), Gravity.BOTTOM);
-    fl.leftMargin = fl.rightMargin = dp(10);
+    FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(-1, dp(52), Gravity.BOTTOM);
+    fl.leftMargin = fl.rightMargin = dp(18);
     stage.addView(floor, fl);
+
     carImg = new ImageView(this);
     carImg.setAdjustViewBounds(true);
     carImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    carImg.setAlpha(1f);
+    carImg.setElevation(dp(8));
+    ColorMatrix crisp = new ColorMatrix(new float[]{
+        1.06f, 0f, 0f, 0f, 4f,
+        0f, 1.06f, 0f, 0f, 4f,
+        0f, 0f, 1.06f, 0f, 4f,
+        0f, 0f, 0f, 1f, 0f
+    });
+    carImg.setColorFilter(new ColorMatrixColorFilter(crisp));
     carImg.setOnLongClickListener(v -> { editCar(); return true; });
     FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-    cl.bottomMargin = dp(16);
+    cl.bottomMargin = dp(20);
     stage.addView(carImg, cl);
     col.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
     showCarInfo();
@@ -1026,10 +1044,19 @@ public class Home extends Activity {
     return v < (total ? 100 : 10) ? String.format(loc, "%.1f", v) + u : String.format(loc, "%,d", Math.round(v)) + u;
   }
 
+  String horizonSpeedText() {
+    float activeMps = simMotionActive ? simSpeedMps : Math.max(0f, lastMps);
+    int v = Math.round(activeMps * (mph ? 2.2369363f : 3.6f));
+    if (v < 2) v = 0;
+    return v + " " + speedUnitLabel();
+  }
+
   void showSpeed() {
-    if (lastMps < 0) return;
-    int v = Math.round(lastMps * (mph ? 2.2369363f : 3.6f));
+    if (lastMps < 0 && !simMotionActive) return;
+    float activeMps = simMotionActive ? simSpeedMps : lastMps;
+    int v = Math.round(activeMps * (mph ? 2.2369363f : 3.6f));
     setIfChanged(speedNum, String.valueOf(v < 2 ? 0 : v));
+    if (roadView != null) roadView.invalidate();
   }
 
   void setMph(boolean on) {
@@ -2164,16 +2191,16 @@ public class Home extends Activity {
     map.invalidate();
   }
 
-  static android.graphics.ColorMatrixColorFilter night() {
-    android.graphics.ColorMatrix inv = new android.graphics.ColorMatrix(new float[]{
+  static ColorMatrixColorFilter night() {
+    ColorMatrix inv = new ColorMatrix(new float[]{
         -1, 0, 0, 0, 255, 0, -1, 0, 0, 255, 0, 0, -1, 0, 255, 0, 0, 0, 1, 0});
-    android.graphics.ColorMatrix tint = new android.graphics.ColorMatrix(new float[]{
+    ColorMatrix tint = new ColorMatrix(new float[]{
         0.75f, 0, 0, 0, 0, 0, 0.8f, 0, 0, 5, 0, 0, 0.95f, 0, 20, 0, 0, 0, 1, 0});
-    android.graphics.ColorMatrix sat = new android.graphics.ColorMatrix();
+    ColorMatrix sat = new ColorMatrix();
     sat.setSaturation(0.35f);
     inv.postConcat(sat);
     inv.postConcat(tint);
-    return new android.graphics.ColorMatrixColorFilter(inv);
+    return new ColorMatrixColorFilter(inv);
   }
 
   // ---------- GPS ----------
@@ -3241,6 +3268,10 @@ public class Home extends Activity {
     static final int FX_FOG = 3;
 
     final Paint roadFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint horizonLine = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint horizonBadgeBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint horizonBadgeBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint horizonSpeedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint centerDash = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint curbStone = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint curbShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -3268,6 +3299,22 @@ public class Home extends Activity {
       setFocusable(false);
 
       roadFill.setStyle(Paint.Style.FILL);
+      horizonLine.setStyle(Paint.Style.STROKE);
+      horizonLine.setStrokeCap(Paint.Cap.ROUND);
+      horizonLine.setColor(0x5594A3B8);
+
+      horizonBadgeBg.setStyle(Paint.Style.FILL);
+      horizonBadgeBg.setColor(0xD90F172A);
+
+      horizonBadgeBorder.setStyle(Paint.Style.STROKE);
+      horizonBadgeBorder.setColor(0x66FFFFFF);
+      horizonBadgeBorder.setStrokeWidth(dp(1.2f));
+
+      horizonSpeedPaint.setColor(0xFFFFFFFF);
+      horizonSpeedPaint.setTextSize(dp(17f));
+      horizonSpeedPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+      horizonSpeedPaint.setTextAlign(Paint.Align.CENTER);
+
       centerDash.setStyle(Paint.Style.STROKE);
       centerDash.setStrokeCap(Paint.Cap.ROUND);
       curbStone.setStyle(Paint.Style.FILL);
@@ -3334,7 +3381,7 @@ public class Home extends Activity {
       if (w <= 0 || h <= 0) return;
 
       float cx = w * 0.5f;
-      float topY = dp(44f);
+      float topY = h * 0.25f;
       float botY = h * 0.84f;
       float topHalf = w * 0.14f;
       float botHalf = w * 0.42f;
@@ -3346,6 +3393,9 @@ public class Home extends Activity {
       float effSpeed = speedMps > 0.05f ? speedMps : 0f;
       boolean drivingFast = effSpeed > 0.05f;
       boolean weatherAnim = weatherMode == FX_RAIN || weatherMode == FX_SNOW;
+
+      horizonLine.setStrokeWidth(dp(1.2f));
+      cv.drawLine(w * 0.16f, topY, w * 0.84f, topY, horizonLine);
 
       Path roadPath = new Path();
       roadPath.moveTo(cx - topHalf, topY);
@@ -3361,6 +3411,18 @@ public class Home extends Activity {
           android.graphics.Shader.TileMode.CLAMP);
       roadFill.setShader(asphalt);
       cv.drawPath(roadPath, roadFill);
+
+      String speedStr = horizonSpeedText();
+      float textW = horizonSpeedPaint.measureText(speedStr);
+      float pillW = Math.max(dp(64f), textW + dp(24f));
+      float pillH = dp(30f);
+      float pillLeft = cx - pillW * 0.5f;
+      float pillTop = topY + dp(8f);
+      cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH, dp(12f), dp(12f), horizonBadgeBg);
+      cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH, dp(12f), dp(12f), horizonBadgeBorder);
+      Paint.FontMetrics fm = horizonSpeedPaint.getFontMetrics();
+      float textBaseline = pillTop + pillH * 0.5f - (fm.ascent + fm.descent) * 0.5f;
+      cv.drawText(speedStr, cx, textBaseline, horizonSpeedPaint);
 
       float span = botY - topY;
       int stoneCount = 11;
@@ -3610,7 +3672,10 @@ public class Home extends Activity {
     simSpeedMps = simMotionActive ? Math.min(MAX_SANE_SPEED_MPS, mps) : 0f;
     lightUiHandler.removeCallbacks(simMotionRunnable);
     lastMps = simMotionActive ? simSpeedMps : 0f;
-    if (roadView != null) roadView.setSpeedMps(lastMps);
+    if (roadView != null) {
+      roadView.setSpeedMps(lastMps);
+      roadView.invalidate();
+    }
     if (carImg != null) {
       File stateFile = new File(getFilesDir(), lastMps >= 0.65f ? CAR_ON_PHOTO : CAR_OFF_PHOTO);
       if (stateFile.isFile()) {
@@ -3633,7 +3698,12 @@ public class Home extends Activity {
     lightUiHandler.removeCallbacks(simMotionRunnable);
     lastMps = 0f;
     smoothedSpeedMps = 0f;
-    if (roadView != null) { roadView.setSpeedMps(0f); roadView.setWeatherMode(RoadMotionView.FX_NONE); roadView.setFrostyRoad(false); }
+    if (roadView != null) {
+      roadView.setSpeedMps(0f);
+      roadView.setWeatherMode(RoadMotionView.FX_NONE);
+      roadView.setFrostyRoad(false);
+      roadView.invalidate();
+    }
     if (carImg != null) {
       File stateFile = new File(getFilesDir(), CAR_OFF_PHOTO);
       if (stateFile.isFile()) {
@@ -4248,7 +4318,10 @@ public class Home extends Activity {
       if (!simMotionActive) return;
       float spd = Math.max(1.0f, Math.min(MAX_SANE_SPEED_MPS, simSpeedMps));
       lastMps = spd;
-      if (roadView != null) roadView.setSpeedMps(spd);
+      if (roadView != null) {
+        roadView.setSpeedMps(spd);
+        roadView.invalidate();
+      }
       if (carImg != null) {
         File stateFile = new File(getFilesDir(), spd >= 0.65f ? CAR_ON_PHOTO : CAR_OFF_PHOTO);
         if (stateFile.isFile()) {
