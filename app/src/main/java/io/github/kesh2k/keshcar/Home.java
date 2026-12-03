@@ -181,7 +181,13 @@ public class Home extends Activity {
     maybeWeather();
   }
 
-  @Override protected void onResume() { super.onResume(); immersive(); map.onResume(); }
+  @Override protected void onResume() {
+    super.onResume();
+    immersive();
+    map.onResume();
+    updateClock();
+    enlargeWifiBluetoothIcons(findViewById(android.R.id.content));
+  }
 
   @Override protected void onPause() { super.onPause(); map.onPause(); }
 
@@ -554,6 +560,23 @@ public class Home extends Activity {
     updateCanChip();
     col.addView(foot);
 
+    TextView testBtn = new TextView(this);
+    testBtn.setText("🧪 Test Menüsü");
+    testBtn.setTextColor(0xFFFFFFFF);
+    testBtn.setTextSize(14);
+    testBtn.setTypeface(testBtn.getTypeface(), android.graphics.Typeface.BOLD);
+    testBtn.setGravity(Gravity.CENTER);
+    testBtn.setPadding(dp(12), dp(8), dp(12), dp(8));
+    GradientDrawable testBg = new GradientDrawable();
+    testBg.setColor(0xAA0369A1);
+    testBg.setCornerRadius(dp(12));
+    testBtn.setBackground(testBg);
+    press(testBtn);
+    testBtn.setOnClickListener(v -> openSimulationTestMenu());
+    LinearLayout.LayoutParams tbl = new LinearLayout.LayoutParams(-2, -2);
+    tbl.topMargin = dp(8);
+    col.addView(testBtn, tbl);
+
     updateTrip();
     return c;
   }
@@ -882,6 +905,8 @@ public class Home extends Activity {
     mapBox = box;
     clip(box, dp(26));
     map = new MapView(this);
+    roadView = new RoadMotionView(this);
+    box.addView(roadView, new FrameLayout.LayoutParams(-1, -1));
     dark = isNight();
     map.setTileSource(tiles());
     applyNight();
@@ -897,10 +922,6 @@ public class Home extends Activity {
     map.getOverlays().add(me);
     map.setOnTouchListener((v, e) -> { if (e.getActionMasked() == MotionEvent.ACTION_MOVE) following = false; return false; });
     box.addView(map, new FrameLayout.LayoutParams(-1, -1));
-
-    // SAHIN: RoadMotionView haritanin uzerine ekleniyor
-    roadView = new RoadMotionView(this);
-    mapBox.addView(roadView, new FrameLayout.LayoutParams(-1, -1));
 
     TextView attr = text(10, 0xCCFFFFFF, "sans-serif");
     attr.setText(R.string.osm_attribution);
@@ -982,6 +1003,29 @@ public class Home extends Activity {
     gl.setMargins(0, 0, dp(18), dp(170));
     box.addView(gear, gl);
     gearBtn = gear;
+
+    ImageView homeBtn = new ImageView(this);
+    homeBtn.setImageDrawable(new Target());
+    homeBtn.setPadding(dp(14), dp(14), dp(14), dp(14));
+    GradientDrawable hb = new GradientDrawable();
+    hb.setShape(GradientDrawable.OVAL);
+    hb.setColor(0xF2FFFFFF);
+    homeBtn.setBackground(hb);
+    homeBtn.setElevation(dp(4));
+    homeBtn.setContentDescription("Evim");
+    homeBtn.setOnClickListener(v -> {
+      GeoPoint hp = getSavedHomePoint();
+      if (hp == null) {
+        saveCurrentLocationAsHome();
+      } else {
+        map.getController().animateTo(hp);
+        if (headingOk) rotateMap(-heading);
+      }
+    });
+    press(homeBtn);
+    FrameLayout.LayoutParams hbl = new FrameLayout.LayoutParams(dp(54), dp(54), Gravity.BOTTOM | Gravity.END);
+    hbl.setMargins(0, 0, dp(18), dp(236));
+    box.addView(homeBtn, hbl);
 
     LinearLayout bar = new LinearLayout(this);
     bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -1642,7 +1686,7 @@ public class Home extends Activity {
     long detail = OfflineMaps.tileCount(bb.getLatNorth(), bb.getLatSouth(), bb.getLonEast(), bb.getLonWest(), OfflineMaps.OSM_DETAIL_ZOOM, zmax);
     boolean osm = tileUrl().isEmpty();
     areaOk = false;
-    if (osm && detail > OfflineMaps.OSM_MAX_DETAIL_TILES) {
+    if (osm && detail > OfflineMaps.OSM_MAX_DETAIL_TILES * 3) {
       areaInfo.setTextColor(0xFFE11D48);
       areaInfo.setText(R.string.area_osm_limit);
     } else if (total > OfflineMaps.MAX_TILES) {
@@ -3555,6 +3599,72 @@ public class Home extends Activity {
     Toast.makeText(this, infoMsg, Toast.LENGTH_LONG).show();
   }
 
+  void fetchAndDrawOsrmRoute(final GeoPoint fromPt, final GeoPoint toPt, final String label) {
+    new Thread(() -> {
+      final List<GeoPoint> pts = new ArrayList<>();
+      final double[] stats = new double[]{0.0, 0.0};
+      String[] endpoints = new String[]{
+          "https://router.project-osrm.org/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=true",
+          "https://routing.openstreetmap.de/routed-car/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=true"
+      };
+      for (String tpl : endpoints) {
+        if (!pts.isEmpty()) break;
+        try {
+          String urlStr = String.format(Locale.US, tpl,
+              fromPt.getLongitude(), fromPt.getLatitude(), toPt.getLongitude(), toPt.getLatitude());
+          HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+          conn.setRequestProperty("User-Agent", USER_AGENT);
+          conn.setConnectTimeout(9000);
+          conn.setReadTimeout(9000);
+          int code = conn.getResponseCode();
+          if (code < 200 || code >= 300) { conn.disconnect(); continue; }
+          String body;
+          try (InputStream in = conn.getInputStream(); Scanner sc = new Scanner(in, "UTF-8").useDelimiter("\\A")) {
+            body = sc.hasNext() ? sc.next() : "";
+          }
+          conn.disconnect();
+          org.json.JSONArray routes = new JSONObject(body).optJSONArray("routes");
+          if (routes != null && routes.length() > 0) {
+            JSONObject r0 = routes.getJSONObject(0);
+            stats[0] = r0.optDouble("distance", 0.0) / 1000.0;
+            stats[1] = r0.optDouble("duration", 0.0) / 60.0;
+            JSONObject geom = r0.optJSONObject("geometry");
+            org.json.JSONArray coords = geom != null ? geom.optJSONArray("coordinates") : null;
+            if (coords != null) {
+              for (int i = 0; i < coords.length(); i++) {
+                org.json.JSONArray c = coords.getJSONArray(i);
+                pts.add(new GeoPoint(c.getDouble(1), c.getDouble(0)));
+              }
+            }
+          }
+        } catch (Exception ignored) {}
+      }
+      final double fDist = stats[0], fDur = stats[1];
+      ui.post(() -> {
+        if (map == null) return;
+        if (pts.isEmpty()) {
+          applyDirectLocalRoute(fromPt, toPt, label, true);
+          return;
+        }
+        navSteps.clear();
+        navStepIdx = 0;
+        lastNavSpoken = "";
+        if (navRouteLine != null) map.getOverlays().remove(navRouteLine);
+        navRouteLine = new org.osmdroid.views.overlay.Polyline();
+        navRouteLine.setPoints(pts);
+        navRouteLine.getOutlinePaint().setColor(0xFF38BDF8);
+        navRouteLine.getOutlinePaint().setStrokeWidth(dp(8f));
+        map.getOverlays().add(navRouteLine);
+        refreshHomeMarkerOnMap();
+        following = false;
+        map.zoomToBoundingBox(BoundingBox.fromGeoPoints(pts), true, dp(64));
+        map.invalidate();
+        updateLiveNavGuidance();
+        Toast.makeText(this, String.format(Locale.getDefault(), "%s • %.1f km • %.0f dk", label, fDist, fDur), Toast.LENGTH_LONG).show();
+      });
+    }).start();
+  }
+
   void searchAndNavigateQuery(final String q) {
     if (q == null || q.trim().isEmpty()) return;
     final String cleanQ = q.trim();
@@ -3583,12 +3693,8 @@ public class Home extends Activity {
             Toast.makeText(this, label + " bulundu", Toast.LENGTH_SHORT).show();
             navTargetPt = new GeoPoint(lat, lon);
             navTargetLabel = label;
-            if (map != null) {
-              map.getController().setZoom(14.0);
-              map.getController().animateTo(new GeoPoint(lat, lon));
-            }
             GeoPoint startPt = getBestGpsOrMapPoint();
-            applyDirectLocalRoute(startPt, navTargetPt, navTargetLabel, true);
+            fetchAndDrawOsrmRoute(startPt, navTargetPt, navTargetLabel);
           });
         } else {
           ui.post(() -> Toast.makeText(this, "Yer bulunamadı", Toast.LENGTH_SHORT).show());
@@ -3805,16 +3911,14 @@ public class Home extends Activity {
       });
     } catch (Exception ignored) {}
   }
-}
 
-// ================= SAHIN: Yardimci siniflar =================
-
-class NavStep {
-  final GeoPoint loc;
-  final String instruction;
-  final double distM;
-  boolean announcedNear = false;
-  NavStep(GeoPoint loc, String instruction, double distM) {
-    this.loc = loc; this.instruction = instruction; this.distM = distM;
+  static class NavStep {
+    final GeoPoint loc;
+    final String instruction;
+    final double distM;
+    boolean announcedNear = false;
+    NavStep(GeoPoint loc, String instruction, double distM) {
+      this.loc = loc; this.instruction = instruction; this.distM = distM;
+    }
   }
 }
