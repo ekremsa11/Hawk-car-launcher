@@ -883,7 +883,7 @@ public class Home extends Activity {
   /** Nominatim ile yer arar ve haritayı o konuya odaklar. */
   void searchAndNavigate(final String q) {
     if (q == null || q.trim().isEmpty()) return;
-    Toast.make(this, q + " aranıyor...", Toast.LENGTH_SHORT).show();
+    Toast.makeText(this, q + " aranıyor...", Toast.LENGTH_SHORT).show();
     new Thread(() -> {
       try {
         URL u = new URL("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=tr&q="
@@ -903,7 +903,7 @@ public class Home extends Activity {
           final double lon = o.getDouble("lon");
           final String label = o.optString("display_name", q);
           ui.post(() -> {
-            Toast.make(this, label + " bulundu", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, label + " bulundu", Toast.LENGTH_SHORT).show();
             if (map != null) {
               map.getController().setZoom(14.0);
               map.getController().animateTo(new GeoPoint(lat, lon));
@@ -911,10 +911,10 @@ public class Home extends Activity {
             }
           });
         } else {
-          ui.post(() -> Toast.make(this, "Yer bulunamadı", Toast.LENGTH_SHORT).show());
+          ui.post(() -> Toast.makeText(this, "Yer bulunamadı", Toast.LENGTH_SHORT).show());
         }
       } catch (Exception ignored) {
-        ui.post(() -> Toast.make(this, "İnternet hatası", Toast.LENGTH_SHORT).show());
+        ui.post(() -> Toast.makeText(this, "İnternet hatası", Toast.LENGTH_SHORT).show());
       }
     }).start();
   }
@@ -2413,3 +2413,593 @@ public class Home extends Activity {
         t.lineTo(x + w * 0.7f, y + h * 0.32f);
         t.lineTo(x + w * 0.28f, y + h * 0.7f);
         c.drawPath(t, p);
+      } else if (kind == SUN) {
+        p.setStyle(Paint.Style.FILL);
+        float cx = x + w / 2, cy = y + h / 2;
+        c.drawCircle(cx, cy, w * 0.2f, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(w * 0.07f);
+        for (int i = 0; i < 8; i++) {
+          double a = Math.PI / 4 * i;
+          c.drawLine(cx + (float) Math.cos(a) * w * 0.32f, cy + (float) Math.sin(a) * w * 0.32f, cx + (float) Math.cos(a) * w * 0.45f, cy + (float) Math.sin(a) * w * 0.45f, p);
+        }
+      } else {
+        p.setStyle(Paint.Style.FILL);
+        float by = kind == RAIN ? y + h * 0.55f : y + h * 0.66f;
+        c.drawCircle(x + w * 0.36f, by - h * 0.06f, w * 0.17f, p);
+        c.drawCircle(x + w * 0.58f, by - h * 0.14f, w * 0.22f, p);
+        c.drawRoundRect(x + w * 0.14f, by - h * 0.08f, x + w * 0.86f, by + h * 0.12f, h * 0.1f, h * 0.1f, p);
+        if (kind == RAIN) {
+          p.setStyle(Paint.Style.STROKE);
+          p.setStrokeWidth(w * 0.06f);
+          for (int i = 0; i < 3; i++) {
+            float lx = x + w * (0.32f + 0.18f * i);
+            c.drawLine(lx, y + h * 0.75f, lx - w * 0.05f, y + h * 0.9f, p);
+          }
+        }
+      }
+    }
+  }
+
+  // ---------- now playing ----------
+
+  final MediaSessionManager.OnActiveSessionsChangedListener sessions = this::pickSession;
+
+  final MediaController.Callback ctlCb = new MediaController.Callback() {
+    @Override public void onPlaybackStateChanged(PlaybackState s) { showMedia(); }
+    @Override public void onMetadataChanged(MediaMetadata m) { showMedia(); }
+    @Override public void onSessionDestroyed() { setCtl(null); }
+  };
+
+  boolean noMediaAccess;
+
+  void startMedia() {
+    noMediaAccess = false;
+    try {
+      msm.addOnActiveSessionsChangedListener(sessions, listener, ui);
+      pickSession(msm.getActiveSessions(listener));
+    } catch (SecurityException e) {
+      noMediaAccess = true;
+      setCtl(null);
+    }
+    ui.post(progress);
+    if (ctl == null) wakeLastPlayer();
+  }
+
+  void wakeLastPlayer() {
+    android.content.SharedPreferences sp = getSharedPreferences("home", MODE_PRIVATE);
+    final String pkg = sp.getString("last_pkg", null);
+    ComponentName svc = pkg == null ? null : browserService(pkg);
+    if (svc == null) return;
+    long off = System.currentTimeMillis() - sp.getLong("stopped_at", 0);
+    final boolean autoplay = sp.getBoolean("last_playing", false) && (off > 60_000 || SystemClock.elapsedRealtime() < 5 * 60_000);
+    if (browser != null) try { browser.disconnect(); } catch (Exception ignored) {}
+    browser = new android.media.browse.MediaBrowser(this, svc, new android.media.browse.MediaBrowser.ConnectionCallback() {
+      @Override public void onConnected() {
+        try {
+          MediaController c = new MediaController(Home.this, browser.getSessionToken());
+          if (ctl == null) setCtl(c);
+        } catch (Exception ignored) {}
+        if (autoplay) ui.postDelayed(() -> {
+          if (ctl != null && ctl.getPlaybackState() != null && ctl.getPlaybackState().getState() == PlaybackState.STATE_PLAYING) return;
+          mediaButton(pkg, android.view.KeyEvent.KEYCODE_MEDIA_PLAY);
+        }, 1500);
+      }
+      @Override public void onConnectionFailed() {}
+    }, null);
+    try { browser.connect(); } catch (Exception ignored) {}
+  }
+
+  void mediaButton(String pkg, int code) {
+    for (int action : new int[]{android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP}) {
+      Intent i = new Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(pkg)
+          .putExtra(Intent.EXTRA_KEY_EVENT, new android.view.KeyEvent(action, code));
+      List<ResolveInfo> r = getPackageManager().queryBroadcastReceivers(i, 0);
+      if (r != null && !r.isEmpty()) {
+        i.setComponent(new ComponentName(pkg, r.get(0).activityInfo.name));
+        sendBroadcast(i);
+      } else if (ctl != null) {
+        ctl.getTransportControls().play();
+        return;
+      }
+    }
+  }
+
+  @SuppressWarnings("deprecation")
+  boolean btAudio() {
+    try { return ((android.media.AudioManager) getSystemService(AUDIO_SERVICE)).isBluetoothA2dpOn(); }
+    catch (Exception e) { return false; }
+  }
+
+  void systemKey(int code) {
+    android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+    try {
+      am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code));
+      am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code));
+    } catch (Exception ignored) {}
+  }
+
+  void stopMedia() {
+    try { msm.removeOnActiveSessionsChangedListener(sessions); } catch (Exception ignored) {}
+    if (ctl != null) ctl.unregisterCallback(ctlCb);
+    ctl = null;
+    ui.removeCallbacks(progress);
+  }
+
+  void pickSession(List<MediaController> list) {
+    MediaController best = null;
+    if (list != null) {
+      for (MediaController c : list) {
+        PlaybackState s = c.getPlaybackState();
+        if (s != null && s.getState() == PlaybackState.STATE_PLAYING) { best = c; break; }
+      }
+      if (best == null && !list.isEmpty()) best = list.get(0);
+    }
+    setCtl(best);
+  }
+
+  void setCtl(MediaController c) {
+    if (ctl != null) ctl.unregisterCallback(ctlCb);
+    ctl = c;
+    if (ctl != null) ctl.registerCallback(ctlCb, ui);
+    showMedia();
+  }
+
+  String shownKey;
+
+  static void setIfChanged(TextView t, CharSequence v) {
+    if (!TextUtils.equals(t.getText(), v)) t.setText(v);
+  }
+
+  void showMedia() {
+    if (mTitle == null) return;
+    MediaMetadata m = ctl == null ? null : ctl.getMetadata();
+    PlaybackState s = ctl == null ? null : ctl.getPlaybackState();
+    boolean playing = s != null && s.getState() == PlaybackState.STATE_PLAYING;
+    if (ctl != null && s != null && s.getState() != PlaybackState.STATE_BUFFERING && s.getState() != PlaybackState.STATE_CONNECTING) {
+      android.content.SharedPreferences sp = getSharedPreferences("home", MODE_PRIVATE);
+      if (sp.getBoolean("last_playing", false) != playing) sp.edit().putBoolean("last_playing", playing).apply();
+    }
+    bPlay.setKind(playing ? Btn.PAUSE : Btn.PLAY);
+    if (ctl == null || m == null) {
+      setProgress(0);
+      lastArt = null;
+      shownKey = null;
+      if (!noMediaAccess && showSaved()) return;
+      mApp.setText(R.string.media_music);
+      boolean bt = !noMediaAccess && btAudio();
+      mTitle.setText(noMediaAccess ? R.string.media_need_access : bt ? R.string.media_bluetooth : R.string.media_nothing_playing);
+      mArtist.setText(noMediaAccess ? R.string.media_tap_to_allow : bt ? R.string.media_bluetooth_hint : R.string.media_tap_to_open);
+      mArt.setImageDrawable(new Note());
+      mArt.setPadding(dp(50), dp(50), dp(50), dp(50));
+      mBg.setImageDrawable(null);
+      return;
+    }
+    String app = appLabel(ctl.getPackageName());
+    setIfChanged(mApp, getString(playing ? R.string.media_playing : R.string.media_paused, app.toUpperCase(Locale.getDefault())));
+    CharSequence title = m.getText(MediaMetadata.METADATA_KEY_TITLE);
+    if (TextUtils.isEmpty(title)) title = m.getText(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+    CharSequence artist = m.getText(MediaMetadata.METADATA_KEY_ARTIST);
+    if (TextUtils.isEmpty(artist)) artist = m.getText(MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
+    if (TextUtils.isEmpty(artist)) artist = m.getText(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
+    setIfChanged(mTitle, TextUtils.isEmpty(title) ? app : title);
+    setIfChanged(mArtist, TextUtils.isEmpty(artist) ? "" : artist);
+    Bitmap art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+    if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
+    if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+    art = trimBars(art);
+    String key = ctl.getPackageName() + "|" + title + "|" + artist + "|" + (art == null ? 0 : art.getWidth() * 10000 + art.getHeight());
+    boolean changed = !key.equals(shownKey);
+    shownKey = key;
+    if (art != null) {
+      mArt.setPadding(0, 0, 0, 0);
+      mArt.setImageBitmap(art);
+      if (changed) {
+        mBg.setImageBitmap(blur(art));
+        saveLast(ctl.getPackageName(), title, artist, art);
+      }
+      lastArt = art;
+      return;
+    }
+    if (!changed) return;
+    Bitmap saved = TextUtils.equals(title, getSharedPreferences("home", MODE_PRIVATE).getString("last_title", null))
+        ? android.graphics.BitmapFactory.decodeFile(new File(getFilesDir(), "last_art.jpg").getPath()) : null;
+    if (saved != null) {
+      mArt.setPadding(0, 0, 0, 0);
+      mArt.setImageBitmap(saved);
+      mBg.setImageBitmap(blur(saved));
+    } else {
+      mArt.setPadding(dp(40), dp(40), dp(40), dp(40));
+      try { mArt.setImageDrawable(getPackageManager().getApplicationIcon(ctl.getPackageName())); }
+      catch (Exception e) { mArt.setImageDrawable(new Note()); }
+      mBg.setImageDrawable(null);
+      saveLast(ctl.getPackageName(), title, artist, null);
+    }
+    lastArt = null;
+  }
+
+  CharSequence savedTitle;
+
+  void saveLast(String pkg, CharSequence title, CharSequence artist, Bitmap art) {
+    savedTitle = title;
+    getSharedPreferences("home", MODE_PRIVATE).edit()
+        .putString("last_pkg", pkg)
+        .putString("last_title", title == null ? "" : title.toString())
+        .putString("last_artist", artist == null ? "" : artist.toString()).apply();
+    final Bitmap a = art;
+    new Thread(() -> {
+      File f = new File(getFilesDir(), "last_art.jpg");
+      if (a == null) { f.delete(); return; }
+      try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) {
+        Bitmap small = a.getWidth() > 400 ? Bitmap.createScaledBitmap(a, 400, 400 * a.getHeight() / a.getWidth(), true) : a;
+        small.compress(Bitmap.CompressFormat.JPEG, 88, o);
+      } catch (Exception ignored) {}
+    }).start();
+  }
+
+  boolean showSaved() {
+    android.content.SharedPreferences sp = getSharedPreferences("home", MODE_PRIVATE);
+    String pkg = sp.getString("last_pkg", null), title = sp.getString("last_title", "");
+    if (pkg == null || title.isEmpty() || launchIntent(pkg, null) == null) return false;
+    mApp.setText(getString(R.string.media_last_played, appLabel(pkg).toUpperCase(Locale.getDefault())));
+    mTitle.setText(title);
+    mArtist.setText(sp.getString("last_artist", ""));
+    Bitmap art = android.graphics.BitmapFactory.decodeFile(new File(getFilesDir(), "last_art.jpg").getPath());
+    if (art != null) {
+      mArt.setPadding(0, 0, 0, 0);
+      mArt.setImageBitmap(art);
+      mBg.setImageBitmap(blur(art));
+    } else {
+      mArt.setPadding(dp(40), dp(40), dp(40), dp(40));
+      try { mArt.setImageDrawable(getPackageManager().getApplicationIcon(pkg)); } catch (Exception e) { mArt.setImageDrawable(new Note()); }
+      mBg.setImageDrawable(null);
+    }
+    return true;
+  }
+
+  android.media.browse.MediaBrowser browser;
+
+  void resumeLast() {
+    String pkg = getSharedPreferences("home", MODE_PRIVATE).getString("last_pkg", null);
+    ComponentName svc = pkg == null ? null : browserService(pkg);
+    if (svc == null) { openPlayer(); return; }
+    if (browser != null) try { browser.disconnect(); } catch (Exception ignored) {}
+    final Runnable fallback = () -> {
+      if (ctl == null || ctl.getPlaybackState() == null || ctl.getPlaybackState().getState() != PlaybackState.STATE_PLAYING) openPlayer();
+    };
+    browser = new android.media.browse.MediaBrowser(this, svc, new android.media.browse.MediaBrowser.ConnectionCallback() {
+      @Override public void onConnected() {
+        try {
+          MediaController c = new MediaController(Home.this, browser.getSessionToken());
+          setCtl(c);
+          if (c.getMetadata() != null) c.getTransportControls().play();
+          else mediaButton(pkg, android.view.KeyEvent.KEYCODE_MEDIA_PLAY);
+        } catch (Exception ignored) {}
+        ui.postDelayed(fallback, 6000);
+      }
+      @Override public void onConnectionFailed() { openPlayer(); }
+    }, null);
+    try { browser.connect(); } catch (Exception e) { openPlayer(); }
+  }
+
+  ComponentName browserService(String pkg) {
+    Intent i = new Intent("android.media.browse.MediaBrowserService").setPackage(pkg);
+    List<ResolveInfo> r = getPackageManager().queryIntentServices(i, 0);
+    if (r == null || r.isEmpty()) return null;
+    return new ComponentName(pkg, r.get(0).serviceInfo.name);
+  }
+
+  Bitmap trimSrc, trimOut;
+
+  Bitmap trimBars(Bitmap b) {
+    if (b == null) return null;
+    if (b == trimSrc) return trimOut;
+    trimSrc = b;
+    trimOut = b;
+    try {
+      int w = b.getWidth(), h = b.getHeight(), top = 0, bot = h - 1;
+      while (top < h / 3 && darkRow(b, top, w)) top++;
+      while (bot > h * 2 / 3 && darkRow(b, bot, w)) bot--;
+      if (top > h / 20 || h - 1 - bot > h / 20) trimOut = Bitmap.createBitmap(b, 0, top, w, bot - top + 1);
+    } catch (Exception ignored) {}
+    return trimOut;
+  }
+
+  static boolean darkRow(Bitmap b, int y, int w) {
+    for (int i = 0; i < 16; i++) {
+      int c = b.getPixel(w * (2 * i + 1) / 32, y);
+      if (Color.red(c) + Color.green(c) + Color.blue(c) > 60) return false;
+    }
+    return true;
+  }
+
+  static Bitmap blur(Bitmap b) {
+    try {
+      Bitmap small = Bitmap.createScaledBitmap(b, 12, 12, true);
+      return Bitmap.createScaledBitmap(small, 96, 96, true);
+    } catch (Exception e) { return null; }
+  }
+
+  final Runnable progress = new Runnable() {
+    @Override public void run() {
+      float f = 0;
+      long shownPos = -1, shownDur = -1;
+      if (ctl != null && ctl.getMetadata() != null && ctl.getPlaybackState() != null) {
+        long dur = ctl.getMetadata().getLong(MediaMetadata.METADATA_KEY_DURATION);
+        PlaybackState s = ctl.getPlaybackState();
+        long pos = s.getPosition();
+        if (s.getState() == PlaybackState.STATE_PLAYING && s.getLastPositionUpdateTime() > 0)
+          pos += (long) ((SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime()) * s.getPlaybackSpeed());
+        if (dur > 0) { f = Math.max(0, Math.min(1, pos / (float) dur)); shownPos = Math.min(pos, dur); shownDur = dur; }
+      }
+      setProgress(f);
+      if (mPos != null) { setIfChanged(mPos, shownDur > 0 ? mmss(shownPos) : ""); setIfChanged(mDur, shownDur > 0 ? mmss(shownDur) : ""); }
+      boolean playing = ctl != null && ctl.getPlaybackState() != null && ctl.getPlaybackState().getState() == PlaybackState.STATE_PLAYING;
+      ui.postDelayed(this, playing ? 1000 : 3000);
+    }
+  };
+
+  static String mmss(long ms) {
+    long t = Math.max(0, ms / 1000);
+    return t >= 3600 ? String.format(Locale.US, "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String.format(Locale.US, "%d:%02d", t / 60, t % 60);
+  }
+
+  void setProgress(float f) {
+    if (mBar == null) return;
+    if (Math.abs(mBar.getScaleX() - f) > 0.001f) mBar.setScaleX(f);
+  }
+
+  void openPlayer() {
+    if (noMediaAccess && start(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))) return;
+    if (ctl != null) {
+      if (ctl.getSessionActivity() != null) {
+        try { ctl.getSessionActivity().send(); return; } catch (Exception ignored) {}
+      }
+      if (open(ctl.getPackageName(), null)) return;
+    }
+    if (!start(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)))
+      open("com.jancar.music", "com.jancar.music.activity.MainActivity");
+  }
+
+  // ---------- helpers ----------
+
+  Intent launchIntent(String pkg, String act) {
+    PackageManager pm = getPackageManager();
+    try {
+      if (!pm.getApplicationInfo(pkg, 0).enabled) return null;
+    } catch (Exception e) { return null; }
+    if (act != null && pm.resolveActivity(new Intent(Intent.ACTION_MAIN).setClassName(pkg, act), 0) == null) act = null;
+    if (act != null) return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(pkg, act);
+    return pm.getLaunchIntentForPackage(pkg);
+  }
+
+  boolean open(String pkg, String act) {
+    Intent i = launchIntent(pkg, act);
+    return i != null && start(i);
+  }
+
+  boolean start(Intent i) {
+    try {
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+      startActivity(i);
+      return true;
+    } catch (Exception e) { return false; }
+  }
+
+  String appLabel(String pkg) {
+    for (String[] f : loadFavs()) if (f != null && f[1].equals(pkg)) return f[0];
+    return pmLabel(pkg);
+  }
+
+  String pmLabel(String pkg) {
+    try {
+      PackageManager pm = getPackageManager();
+      return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
+    } catch (Exception e) { return pkg; }
+  }
+
+  int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+  TextView text(float sp, int color, String family) {
+    TextView t = new TextView(this);
+    t.setTextSize(sp);
+    t.setTextColor(color);
+    t.setTypeface(Typeface.create(family, Typeface.NORMAL));
+    return t;
+  }
+
+  LinearLayout glassBg(int radius) {
+    LinearLayout c = new LinearLayout(this);
+    c.setOrientation(LinearLayout.VERTICAL);
+    GradientDrawable d = new GradientDrawable();
+    d.setColor(GLASS);
+    d.setCornerRadius(radius);
+    d.setStroke(1, LINE);
+    c.setBackground(d);
+    return c;
+  }
+
+  void clip(View v, int radius) {
+    v.setOutlineProvider(new ViewOutlineProvider() {
+      @Override public void getOutline(View x, Outline o) { o.setRoundRect(0, 0, x.getWidth(), x.getHeight(), radius); }
+    });
+    v.setClipToOutline(true);
+  }
+
+  View glow(int color, int size) {
+    View g = new View(this);
+    GradientDrawable d = new GradientDrawable();
+    d.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+    d.setColors(new int[]{color, color & 0x00FFFFFF});
+    d.setGradientRadius(dp(size / 2f));
+    g.setBackground(d);
+    return g;
+  }
+
+  FrameLayout.LayoutParams glowLp(int size, int gravity, int dx, int dy) {
+    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(size), dp(size), gravity);
+    if ((gravity & Gravity.END) == Gravity.END) lp.rightMargin = -dp(dx); else lp.leftMargin = dp(dx);
+    if ((gravity & Gravity.BOTTOM) == Gravity.BOTTOM) lp.bottomMargin = -dp(dy); else lp.topMargin = dp(dy);
+    return lp;
+  }
+
+  void press(View v) {
+    v.setOnTouchListener((x, e) -> {
+      switch (e.getActionMasked()) {
+        case MotionEvent.ACTION_DOWN: x.animate().scaleX(0.92f).scaleY(0.92f).setDuration(70).start(); break;
+        case MotionEvent.ACTION_UP:
+        case MotionEvent.ACTION_CANCEL: x.animate().scaleX(1f).scaleY(1f).setDuration(110).start(); break;
+      }
+      return false;
+    });
+  }
+
+  // ---------- drawings (no bitmaps in the APK) ----------
+
+  class Me extends Overlay {
+    GeoPoint at;
+    float bearing;
+    boolean hasBearing;
+    final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG), ring = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Point pt = new Point();
+    final Path arrow = new Path();
+    Me() {
+      halo.setColor(0x333B82F6);
+      ring.setColor(Color.WHITE);
+      ring.setShadowLayer(dp(4), 0, dp(1), 0x66000000);
+      fill.setColor(0xFF2563EB);
+    }
+    void set(Location l, float b) {
+      at = new GeoPoint(l);
+      if (!Float.isNaN(b)) { bearing = b; hasBearing = true; }
+    }
+    @Override public void draw(Canvas c, MapView mv, boolean shadow) {
+      if (shadow || at == null) return;
+      mv.getProjection().toPixels(at, pt);
+      float r = dp(13);
+      c.drawCircle(pt.x, pt.y, r * 2.6f, halo);
+      c.drawCircle(pt.x, pt.y, r * 1.35f, ring);
+      if (!hasBearing) { c.drawCircle(pt.x, pt.y, r, fill); return; }
+      c.save();
+      c.rotate(bearing, pt.x, pt.y);
+      arrow.reset();
+      arrow.moveTo(pt.x, pt.y - r * 1.05f);
+      arrow.lineTo(pt.x + r * 0.8f, pt.y + r * 0.8f);
+      arrow.lineTo(pt.x, pt.y + r * 0.35f);
+      arrow.lineTo(pt.x - r * 0.8f, pt.y + r * 0.8f);
+      arrow.close();
+      c.drawPath(arrow, fill);
+      c.restore();
+    }
+  }
+
+  static class Btn extends View {
+    static final int PREV = 0, PLAY = 1, PAUSE = 2, NEXT = 3;
+    int kind;
+    final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Path path = new Path();
+    Btn(Context c, int kind, boolean filled) {
+      super(c);
+      this.kind = kind;
+      p.setColor(filled ? 0xFF111827 : Color.WHITE);
+      bg.setColor(filled ? Color.WHITE : 0x26FFFFFF);
+      setClickable(true);
+    }
+    void setKind(int k) { if (k != kind) { kind = k; invalidate(); } }
+    @Override protected void onDraw(Canvas c) {
+      float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2;
+      c.drawCircle(cx, cy, r, bg);
+      float s = r * 0.4f;
+      path.reset();
+      if (kind == PLAY) {
+        path.moveTo(cx - s * 0.6f, cy - s); path.lineTo(cx + s, cy); path.lineTo(cx - s * 0.6f, cy + s); path.close();
+        c.drawPath(path, p);
+      } else if (kind == PAUSE) {
+        c.drawRoundRect(cx - s * 0.8f, cy - s, cx - s * 0.2f, cy + s, 3, 3, p);
+        c.drawRoundRect(cx + s * 0.2f, cy - s, cx + s * 0.8f, cy + s, 3, 3, p);
+      } else {
+        float d = kind == NEXT ? 1 : -1;
+        path.moveTo(cx - d * s * 0.8f, cy - s * 0.8f); path.lineTo(cx + d * s * 0.4f, cy); path.lineTo(cx - d * s * 0.8f, cy + s * 0.8f); path.close();
+        c.drawPath(path, p);
+        float x = cx + d * s * 0.5f;
+        c.drawRect(Math.min(x, x + d * s * 0.3f), cy - s * 0.8f, Math.max(x, x + d * s * 0.3f), cy + s * 0.8f, p);
+      }
+    }
+    @Override public void setPressed(boolean pr) { super.setPressed(pr); setAlpha(pr ? 0.6f : 1f); }
+  }
+
+  static abstract class Shape extends Drawable {
+    final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @Override public void setAlpha(int a) {}
+    @Override public void setColorFilter(android.graphics.ColorFilter f) {}
+    @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+  }
+
+  static class Dots extends Shape {
+    @Override public void draw(Canvas c) {
+      float w = getBounds().width(), h = getBounds().height();
+      p.setColor(Color.WHITE);
+      float r = w * 0.085f;
+      for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)
+        c.drawCircle(getBounds().left + w * (0.18f + 0.32f * i), getBounds().top + h * (0.18f + 0.32f * j), r, p);
+    }
+  }
+
+  static class Plus extends Shape {
+    @Override public void draw(Canvas c) {
+      float w = getBounds().width(), h = getBounds().height(), x = getBounds().left, y = getBounds().top;
+      p.setStyle(Paint.Style.STROKE);
+      p.setColor(0xCCFFFFFF);
+      p.setStrokeWidth(w * 0.07f);
+      p.setStrokeCap(Paint.Cap.ROUND);
+      c.drawLine(x + w * 0.5f, y + h * 0.28f, x + w * 0.5f, y + h * 0.72f, p);
+      c.drawLine(x + w * 0.28f, y + h * 0.5f, x + w * 0.72f, y + h * 0.5f, p);
+    }
+  }
+
+  static class Gear extends Shape {
+    @Override public void draw(Canvas c) {
+      float w = getBounds().width(), x = getBounds().left + w / 2, y = getBounds().top + getBounds().height() / 2f;
+      p.setStyle(Paint.Style.FILL);
+      p.setColor(0xFF334155);
+      for (int i = 0; i < 8; i++) {
+        c.save();
+        c.rotate(i * 45, x, y);
+        c.drawRoundRect(x - w * 0.08f, y - w * 0.48f, x + w * 0.08f, y - w * 0.25f, w * 0.03f, w * 0.03f, p);
+        c.restore();
+      }
+      c.drawCircle(x, y, w * 0.33f, p);
+      p.setColor(0xFFFFFFFF);
+      c.drawCircle(x, y, w * 0.13f, p);
+    }
+  }
+
+  static class Target extends Shape {
+    @Override public void draw(Canvas c) {
+      float w = getBounds().width(), x = getBounds().left + w / 2, y = getBounds().top + getBounds().height() / 2f;
+      p.setColor(0xFF2563EB);
+      p.setStyle(Paint.Style.STROKE);
+      p.setStrokeWidth(w * 0.1f);
+      c.drawCircle(x, y, w * 0.3f, p);
+      p.setStyle(Paint.Style.FILL);
+      c.drawCircle(x, y, w * 0.12f, p);
+      p.setStyle(Paint.Style.STROKE);
+      c.drawLine(x, y - w * 0.5f, x, y - w * 0.32f, p);
+      c.drawLine(x, y + w * 0.32f, x, y + w * 0.5f, p);
+      c.drawLine(x - w * 0.5f, y, x - w * 0.32f, y, p);
+      c.drawLine(x + w * 0.32f, y, x + w * 0.5f, y, p);
+    }
+  }
+
+  static class Note extends Shape {
+    @Override public void draw(Canvas c) {
+      float w = getBounds().width(), h = getBounds().height(), x = getBounds().left, y = getBounds().top;
+      p.setColor(0xCCFFFFFF);
+      c.drawCircle(x + w * 0.36f, y + h * 0.7f, w * 0.14f, p);
+      c.drawRect(x + w * 0.46f, y + h * 0.2f, x + w * 0.5f, y + h * 0.7f, p);
+      Path t = new Path();
+      t.moveTo(x + w * 0.46f, y + h * 0.2f); t.lineTo(x + w * 0.74f, y + h * 0.28f); t.lineTo(x + w * 0.74f, y + h * 0.4f); t.lineTo(x + w * 0.5f, y + h * 0.33f); t.close();
+      c.drawPath(t, p);
+    }
+  }
+}
