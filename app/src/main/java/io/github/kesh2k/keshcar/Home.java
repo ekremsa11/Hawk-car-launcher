@@ -17,6 +17,7 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -146,7 +147,6 @@ public class Home extends Activity {
     super.onCreate(b);
     org.osmdroid.config.IConfigurationProvider c = Configuration.getInstance();
     c.setUserAgentValue(USER_AGENT);
-    // base path = where osmdroid looks for offline archives (downloaded areas); the tile cache stays in cache/
     File osm = OfflineMaps.dir(this);
     osm.mkdirs();
     c.setOsmdroidBasePath(osm);
@@ -208,7 +208,6 @@ public class Home extends Activity {
 
   boolean askedLocation;
 
-  /** Runtime location permission, asked once per launch (ADB-provisioned units already have it). */
   void askLocation() {
     if (askedLocation || checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) return;
     askedLocation = true;
@@ -230,7 +229,6 @@ public class Home extends Activity {
 
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (drawer != null) closeDrawer(); }
 
-  /** Sticky immersive mode: the system bars show up on a swipe and hide again by themselves. */
   void immersive() {
     getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -286,7 +284,6 @@ public class Home extends Activity {
   // ---------- right panel size (map gets the rest) ----------
 
   static final int PANEL_AUTO = -1, PANEL_HIDDEN = 0;
-  /** Settings choices: auto, then the panel's share of the screen width in % (0 = hidden, map only). */
   static final int[] PANEL_CHOICES = {PANEL_AUTO, 32, 20, PANEL_HIDDEN};
   int panelSize = PANEL_AUTO;
   LinearLayout rightPanel, mCol;
@@ -697,14 +694,14 @@ public class Home extends Activity {
     try {
       BitmapFactory.Options o = new BitmapFactory.Options();
       o.inJustDecodeBounds = true;
-      try (InputStream in = getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(in, null, o); }
+      try (InputStream in = getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(in, new Rect(), o); }
       if (o.outWidth <= 0 || o.outHeight <= 0) return false;
       int sample = 1;
       while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= 1200) sample *= 2;
       BitmapFactory.Options o2 = new BitmapFactory.Options();
       o2.inSampleSize = sample;
       Bitmap b;
-      try (InputStream in = getContentResolver().openInputStream(uri)) { b = Bitmap.decodeStream(in, null, o2); }
+      try (InputStream in = getContentResolver().openInputStream(uri)) { b = BitmapFactory.decodeStream(in, new Rect(), o2); }
       if (b == null) return false;
       int rot = 0;
       try (InputStream in = getContentResolver().openInputStream(uri)) {
@@ -904,7 +901,6 @@ public class Home extends Activity {
     // SAHIN: RoadMotionView haritanin uzerine ekleniyor
     roadView = new RoadMotionView(this);
     mapBox.addView(roadView, new FrameLayout.LayoutParams(-1, -1));
-    mapBox.setChildrenDrawingOrderEnabled(true);
 
     TextView attr = text(10, 0xCCFFFFFF, "sans-serif");
     attr.setText(R.string.osm_attribution);
@@ -1469,7 +1465,7 @@ public class Home extends Activity {
 
   class AreaFrame extends View {
     final Paint dim = new Paint(), line = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final android.graphics.Rect r = new android.graphics.Rect();
+    final Rect r = new Rect();
     AreaFrame(Context c) {
       super(c);
       dim.setColor(0x8C000000);
@@ -1477,12 +1473,12 @@ public class Home extends Activity {
       line.setStyle(Paint.Style.STROKE);
       line.setStrokeWidth(dp(3));
     }
-    android.graphics.Rect hole() {
+    Rect hole() {
       r.set(dp(30), dp(88), getWidth() - dp(30), getHeight() - dp(150));
       return r;
     }
     @Override protected void onDraw(Canvas c) {
-      android.graphics.Rect h = hole();
+      Rect h = hole();
       int w = getWidth(), ht = getHeight();
       c.drawRect(0, 0, w, h.top, dim);
       c.drawRect(0, h.bottom, w, ht, dim);
@@ -1632,7 +1628,7 @@ public class Home extends Activity {
   }
 
   BoundingBox areaBounds() {
-    android.graphics.Rect h = areaFrame.hole();
+    Rect h = areaFrame.hole();
     org.osmdroid.api.IGeoPoint a = map.getProjection().fromPixels(h.left, h.top), b = map.getProjection().fromPixels(h.right, h.bottom);
     return new BoundingBox(a.getLatitude(), b.getLongitude(), b.getLatitude(), a.getLongitude());
   }
@@ -1973,7 +1969,7 @@ public class Home extends Activity {
       if (roadView != null) roadView.setSpeedMps(mps);
     }
     if (carImg != null) {
-      java.io.File photo = new java.io.File(getFilesDir(), CAR_PHOTO);
+      File photo = new File(getFilesDir(), CAR_PHOTO);
       if (!photo.isFile()) {
         float activeMps = simMotionActive ? simSpeedMps : mps;
         carImg.setImageResource(activeMps >= 0.65f ? R.drawable.car_on : R.drawable.car_off);
@@ -2482,7 +2478,7 @@ public class Home extends Activity {
     }
     if (!changed) return;
     Bitmap saved = TextUtils.equals(title, getSharedPreferences("home", MODE_PRIVATE).getString("last_title", null))
-        ? android.graphics.BitmapFactory.decodeFile(new File(getFilesDir(), "last_art.jpg").getPath()) : null;
+        ? BitmapFactory.decodeFile(new File(getFilesDir(), "last_art.jpg").getPath()) : null;
     if (saved != null) {
       mArt.setPadding(0, 0, 0, 0);
       mArt.setImageBitmap(saved);
@@ -2509,7 +2505,7 @@ public class Home extends Activity {
     new Thread(() -> {
       File f = new File(getFilesDir(), "last_art.jpg");
       if (a == null) { f.delete(); return; }
-      try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) {
+      try (FileOutputStream o = new FileOutputStream(f)) {
         Bitmap small = a.getWidth() > 400 ? Bitmap.createScaledBitmap(a, 400, 400 * a.getHeight() / a.getWidth(), true) : a;
         small.compress(Bitmap.CompressFormat.JPEG, 88, o);
       } catch (Exception ignored) {}
@@ -2523,7 +2519,7 @@ public class Home extends Activity {
     mApp.setText(getString(R.string.media_last_played, appLabel(pkg).toUpperCase(Locale.getDefault())));
     mTitle.setText(title);
     mArtist.setText(sp.getString("last_artist", ""));
-    Bitmap art = android.graphics.BitmapFactory.decodeFile(new File(getFilesDir(), "last_art.jpg").getPath());
+    Bitmap art = BitmapFactory.decodeFile(new File(getFilesDir(), "last_art.jpg").getPath());
     if (art != null) {
       mArt.setPadding(0, 0, 0, 0);
       mArt.setImageBitmap(art);
@@ -3052,7 +3048,7 @@ public class Home extends Activity {
       boolean drivingFast = effSpeed > 0.05f;
       boolean weatherAnim = weatherMode == FX_RAIN || weatherMode == FX_SNOW;
 
-      android.graphics.Path roadPath = new android.graphics.Path();
+      Path roadPath = new Path();
       roadPath.moveTo(cx - topHalf, topY);
       roadPath.lineTo(cx + topHalf, topY);
       roadPath.lineTo(cx + botHalf, botY);
@@ -3095,7 +3091,7 @@ public class Home extends Activity {
           int baseRgb = (idxMod == 0) ? (frostyRoad || weatherMode == FX_SNOW ? 0xF0F9FF : 0xFFFFFF) : 0xFACC15;
           curbStone.setColor((alpha << 24) | baseRgb);
 
-          android.graphics.Path stone = new android.graphics.Path();
+          Path stone = new Path();
           stone.moveTo(edgeX0, y0);
           stone.lineTo(outerX0, y0);
           stone.lineTo(outerX1, y1);
@@ -3111,7 +3107,7 @@ public class Home extends Activity {
           int shadowRgb = (idxMod == 0) ? 0x090D16 : 0x451A03;
           curbShadow.setColor((shadowAlpha << 24) | shadowRgb);
 
-          android.graphics.Path shadow = new android.graphics.Path();
+          Path shadow = new Path();
           shadow.moveTo(outerX0, y0);
           shadow.lineTo(outerX0 + shDx0, y0 + shDy0);
           shadow.lineTo(outerX1 + shDx1, y1 + shDy1);
@@ -3222,7 +3218,7 @@ public class Home extends Activity {
     LinearLayout box = new LinearLayout(this);
     box.setOrientation(LinearLayout.VERTICAL);
     box.setPadding(dp(26), dp(22), dp(26), dp(22));
-    scroller.addView(box, new android.widget.FrameLayout.LayoutParams(-1, -2));
+    scroller.addView(box, new FrameLayout.LayoutParams(-1, -2));
     final AlertDialog[] dlgRef = new AlertDialog[1];
 
     TextView h1 = new TextView(this);
@@ -3312,7 +3308,7 @@ public class Home extends Activity {
     lastMps = simMotionActive ? simSpeedMps : 0f;
     if (roadView != null) roadView.setSpeedMps(lastMps);
     if (carImg != null) {
-      java.io.File photo = new java.io.File(getFilesDir(), CAR_PHOTO);
+      File photo = new File(getFilesDir(), CAR_PHOTO);
       if (!photo.isFile()) {
         carImg.setImageResource(lastMps >= 0.65f ? R.drawable.car_on : R.drawable.car_off);
       }
@@ -3330,7 +3326,7 @@ public class Home extends Activity {
     smoothedSpeedMps = 0f;
     if (roadView != null) { roadView.setSpeedMps(0f); roadView.setWeatherMode(RoadMotionView.FX_NONE); roadView.setFrostyRoad(false); }
     if (carImg != null) {
-      java.io.File photo = new java.io.File(getFilesDir(), CAR_PHOTO);
+      File photo = new File(getFilesDir(), CAR_PHOTO);
       if (!photo.isFile()) carImg.setImageResource(R.drawable.car_off);
     }
     if (speedNum != null) speedNum.setText("0");
@@ -3690,7 +3686,7 @@ public class Home extends Activity {
       lastMps = spd;
       if (roadView != null) roadView.setSpeedMps(spd);
       if (carImg != null) {
-        java.io.File photo = new java.io.File(getFilesDir(), CAR_PHOTO);
+        File photo = new File(getFilesDir(), CAR_PHOTO);
         if (!photo.isFile()) {
           carImg.setImageResource(spd >= 0.65f ? R.drawable.car_on : R.drawable.car_off);
         }
