@@ -37,6 +37,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.speech.RecognizerIntent;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
@@ -109,6 +110,7 @@ public class Home extends Activity {
 
   static final int PICK_CAR_ON = 43;
   static final int PICK_CAR_OFF = 44;
+  static final int REQ_VOICE_SEARCH = 45;
   static final String CAR_ON_PHOTO = "car_on_photo";
   static final String CAR_OFF_PHOTO = "car_off_photo";
 
@@ -125,6 +127,8 @@ public class Home extends Activity {
   Me me;
   RoadMotionView roadView;
   boolean dark, following = true;
+
+  EditText activeWhereToInput;
 
   LocationManager lm;
   Location lastLoc, geoLoc;
@@ -703,24 +707,6 @@ public class Home extends Activity {
     carDetails.setText(n.isEmpty() && d.isEmpty() ? getString(R.string.car_default_details) : d);
   }
 
-  void refreshCarVisualByMotion() {
-    if (carImg == null) return;
-    float activeMps = simMotionActive ? simSpeedMps : Math.max(0f, lastMps);
-    boolean moving = activeMps >= 0.65f;
-    File customFile = new File(getFilesDir(), moving ? CAR_ON_PHOTO : CAR_OFF_PHOTO);
-    if (customFile.isFile()) {
-      new Thread(() -> {
-        final Bitmap b = BitmapFactory.decodeFile(customFile.getPath());
-        ui.post(() -> {
-          if (b != null) carImg.setImageBitmap(b);
-          else loadCarImage();
-        });
-      }).start();
-      return;
-    }
-    loadCarImage();
-  }
-
   void loadCarImage() {
     if (carImg == null) return;
     boolean moving = (simMotionActive ? simSpeedMps : Math.max(0f, lastMps)) >= 0.65f;
@@ -873,8 +859,37 @@ public class Home extends Activity {
     }).start();
   }
 
+  void startVoiceSearchIntoInput() {
+    Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR");
+    intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Aranacak yeri söyleyin...");
+    try {
+      startActivityForResult(intent, REQ_VOICE_SEARCH);
+    } catch (Exception e) {
+      Toast.makeText(this, "Sesli arama bu cihazda kullanılamıyor", Toast.LENGTH_SHORT).show();
+    }
+  }
+
   @Override protected void onActivityResult(int req, int res, Intent data) {
     super.onActivityResult(req, res, data);
+    if (req == REQ_VOICE_SEARCH) {
+      if (res == RESULT_OK && data != null) {
+        ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+        if (matches != null && !matches.isEmpty()) {
+          String spoken = matches.get(0).trim();
+          if (!spoken.isEmpty()) {
+            if (activeWhereToInput != null) {
+              activeWhereToInput.setText(spoken);
+              activeWhereToInput.setSelection(spoken.length());
+              activeWhereToInput.requestFocus();
+            }
+            Toast.makeText(this, "Yazıldı: " + spoken, Toast.LENGTH_SHORT).show();
+          }
+        }
+      }
+      return;
+    }
     if (res != RESULT_OK || data == null || data.getData() == null) return;
     if (req == PICK_STREETS) { importStreets(data.getData()); return; }
     if (req == PICK_CAR_ON || req == PICK_CAR_OFF) {
@@ -1092,7 +1107,7 @@ public class Home extends Activity {
   }
 
   void openWhereToDialog() {
-    android.widget.ScrollView scroller = new android.widget.ScrollView(this);
+    ScrollView scroller = new ScrollView(this);
     scroller.setFillViewport(true);
     LinearLayout box = new LinearLayout(this);
     box.setOrientation(LinearLayout.VERTICAL);
@@ -1101,13 +1116,41 @@ public class Home extends Activity {
 
     final AlertDialog[] dlgRef = new AlertDialog[1];
 
+    LinearLayout searchRow = new LinearLayout(this);
+    searchRow.setOrientation(LinearLayout.HORIZONTAL);
+    searchRow.setGravity(Gravity.CENTER_VERTICAL);
+
     final EditText input = new EditText(this);
     input.setSingleLine(true);
     input.setTextSize(20);
     input.setMinHeight(dp(64));
     input.setPadding(dp(16), dp(12), dp(16), dp(12));
     input.setHint("Şehir, ilçe veya yer ara...");
-    box.addView(input, new LinearLayout.LayoutParams(-1, -2));
+    activeWhereToInput = input;
+    searchRow.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
+
+    TextView voiceBtn = new TextView(this);
+    voiceBtn.setText("🎙️ Sesli");
+    voiceBtn.setTextColor(0xFFFFFFFF);
+    voiceBtn.setTextSize(16);
+    voiceBtn.setTypeface(voiceBtn.getTypeface(), android.graphics.Typeface.BOLD);
+    voiceBtn.setGravity(Gravity.CENTER);
+    voiceBtn.setMinHeight(dp(64));
+    voiceBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
+    GradientDrawable vBg = new GradientDrawable();
+    vBg.setColor(0xFF0F766E);
+    vBg.setCornerRadius(dp(16));
+    voiceBtn.setBackground(vBg);
+    press(voiceBtn);
+    voiceBtn.setOnClickListener(v -> {
+      activeWhereToInput = input;
+      startVoiceSearchIntoInput();
+    });
+    LinearLayout.LayoutParams vbl = new LinearLayout.LayoutParams(-2, dp(64));
+    vbl.leftMargin = dp(10);
+    searchRow.addView(voiceBtn, vbl);
+
+    box.addView(searchRow, new LinearLayout.LayoutParams(-1, -2));
 
     TextView araBtn = new TextView(this);
     araBtn.setText("Ara");
@@ -1214,7 +1257,10 @@ public class Home extends Activity {
         .setNegativeButton("Kapat", null)
         .create();
     dlgRef[0] = dlg;
-    dlg.setOnDismissListener(x -> immersive());
+    dlg.setOnDismissListener(x -> {
+      if (activeWhereToInput == input) activeWhereToInput = null;
+      immersive();
+    });
     dlg.show();
   }
 
@@ -1641,7 +1687,7 @@ public class Home extends Activity {
   LinearLayout settingsBody;
 
   void openSettings() {
-    android.widget.ScrollView sv = new android.widget.ScrollView(this);
+    ScrollView sv = new ScrollView(this);
     settingsBody = new LinearLayout(this);
     settingsBody.setOrientation(LinearLayout.VERTICAL);
     settingsBody.setPadding(dp(24), dp(4), dp(24), dp(8));
@@ -3325,7 +3371,7 @@ public class Home extends Activity {
     }
   }
 
-  // ================= Sürüş yolu ve premium hava efektleri (2GB RAM dostu, zero-GC) =================
+  // ================= 3D Sürüş yolu ve hava efektleri (2GB RAM dostu, zero-GC) =================
 
   class RoadMotionView extends View {
     static final int FX_NONE = 0;
@@ -3335,25 +3381,29 @@ public class Home extends Activity {
 
     final Paint roadFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint roadSheen = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint roadEdgeAO = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonBadgeBg = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonBadgeBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonSpeedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint centerDash = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint curbStone = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint curbBevel = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint curbShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint curbTopFace = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint curbRiserFace = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint curbOuterWall = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint curbContactShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint sideLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint rainPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint snowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint snowHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint fogPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint.FontMetrics speedFm = new Paint.FontMetrics();
+
     final Path roadPath = new Path();
-    final Path stonePath = new Path();
-    final Path bevelPath = new Path();
-    final Path shadowPath = new Path();
+    final Path topFacePath = new Path();
+    final Path riserFacePath = new Path();
+    final Path outerWallPath = new Path();
+    final Path contactShadowPath = new Path();
     final java.util.Random rng = new java.util.Random(42L);
 
     final float[] rx = new float[44];
@@ -3378,13 +3428,17 @@ public class Home extends Activity {
       roadFill.setStyle(Paint.Style.FILL);
       roadSheen.setStyle(Paint.Style.FILL);
 
-      horizonLine.setStyle(Paint.Style.STROKE);
-      horizonLine.setStrokeCap(Paint.Cap.ROUND);
-      horizonLine.setColor(0x9994A3B8);
+      roadEdgeAO.setStyle(Paint.Style.STROKE);
+      roadEdgeAO.setStrokeCap(Paint.Cap.ROUND);
+      roadEdgeAO.setColor(0x99020617);
 
       horizonGlow.setStyle(Paint.Style.STROKE);
       horizonGlow.setStrokeCap(Paint.Cap.ROUND);
-      horizonGlow.setColor(0x2838BDF8);
+      horizonGlow.setColor(0x3038BDF8);
+
+      horizonLine.setStyle(Paint.Style.STROKE);
+      horizonLine.setStrokeCap(Paint.Cap.ROUND);
+      horizonLine.setColor(0xA694A3B8);
 
       horizonBadgeBg.setStyle(Paint.Style.FILL);
       horizonBadgeBg.setColor(0xF50B1120);
@@ -3400,14 +3454,17 @@ public class Home extends Activity {
 
       centerDash.setStyle(Paint.Style.STROKE);
       centerDash.setStrokeCap(Paint.Cap.ROUND);
-      curbStone.setStyle(Paint.Style.FILL);
-      curbBevel.setStyle(Paint.Style.FILL);
-      curbShadow.setStyle(Paint.Style.FILL);
+
+      curbTopFace.setStyle(Paint.Style.FILL);
+      curbRiserFace.setStyle(Paint.Style.FILL);
+      curbOuterWall.setStyle(Paint.Style.FILL);
+      curbContactShadow.setStyle(Paint.Style.FILL);
+
       sideLine.setStyle(Paint.Style.STROKE);
       sideLine.setStrokeCap(Paint.Cap.ROUND);
       sideLine.setColor(0xE6E2E8F0);
 
-      rainPaint.setColor(0xCC7DD3FC);
+      rainPaint.setColor(0xB893C5FD);
       rainPaint.setStyle(Paint.Style.STROKE);
       rainPaint.setStrokeCap(Paint.Cap.ROUND);
 
@@ -3468,12 +3525,12 @@ public class Home extends Activity {
       cachedH = h;
       cachedAsphalt = new android.graphics.LinearGradient(
           cx, topY, cx, botY,
-          new int[]{0x730F172A, 0xCC111827, 0xF5070B14},
-          new float[]{0f, 0.52f, 1f},
+          new int[]{0x7A0F172A, 0xD6111827, 0xF7070B14},
+          new float[]{0f, 0.54f, 1f},
           android.graphics.Shader.TileMode.CLAMP);
       cachedSheen = new android.graphics.LinearGradient(
-          cx - w * 0.18f, topY, cx + w * 0.18f, botY,
-          new int[]{0x0038BDF8, 0x2638BDF8, 0x0038BDF8},
+          cx - w * 0.22f, topY, cx + w * 0.22f, botY,
+          new int[]{0x0038BDF8, 0x2B7DD3FC, 0x0038BDF8},
           new float[]{0f, 0.5f, 1f},
           android.graphics.Shader.TileMode.CLAMP);
       cachedFog = new android.graphics.LinearGradient(
@@ -3527,12 +3584,17 @@ public class Home extends Activity {
         cv.drawPath(roadPath, roadSheen);
       }
 
+      // Yol kenarı derinlik gölgesi (kaldırım altı ortam gölgesi)
+      roadEdgeAO.setStrokeWidth(dp(6.5f));
+      cv.drawLine(cx - topHalf, topY, cx - botHalf, botY, roadEdgeAO);
+      cv.drawLine(cx + topHalf, topY, cx + botHalf, botY, roadEdgeAO);
+
       float span = botY - topY;
-      int stoneCount = 11;
+      int stoneCount = 10;
       for (int side : new int[]{-1, 1}) {
         for (int i = -1; i <= stoneCount + 1; i++) {
           float t0 = (i + phase) / (float) stoneCount;
-          float t1 = (i + 0.86f + phase) / (float) stoneCount;
+          float t1 = (i + 0.84f + phase) / (float) stoneCount;
           float ct0 = Math.max(0f, Math.min(1f, t0));
           float ct1 = Math.max(0f, Math.min(1f, t1));
           if (ct1 <= ct0) continue;
@@ -3542,56 +3604,88 @@ public class Home extends Activity {
           float y0 = topY + span * p0;
           float y1 = topY + span * p1;
 
-          float edgeX0 = cx + side * (topHalf + (botHalf - topHalf) * p0);
-          float edgeX1 = cx + side * (topHalf + (botHalf - topHalf) * p1);
-          float w0 = dp(8.5f) + dp(19.0f) * p0;
-          float w1 = dp(8.5f) + dp(19.0f) * p1;
+          // Yerdeki temas gölgesi (kaldırım bloğunun asfalta/zemine oturan gölgesi)
+          float baseIn0 = cx + side * (topHalf + (botHalf - topHalf) * p0);
+          float baseIn1 = cx + side * (topHalf + (botHalf - topHalf) * p1);
+          float shW0 = dp(4.5f) + dp(10.0f) * p0;
+          float shW1 = dp(4.5f) + dp(10.0f) * p1;
+          float shLift0 = dp(2.0f) + dp(4.5f) * p0;
+          float shLift1 = dp(2.0f) + dp(4.5f) * p1;
 
-          float outerX0 = edgeX0 + side * w0;
-          float outerX1 = edgeX1 + side * w1;
+          int cShAlpha = Math.min(180, (int) (75f + p1 * 105f));
+          curbContactShadow.setColor((cShAlpha << 24) | 0x020617);
+          contactShadowPath.reset();
+          contactShadowPath.moveTo(baseIn0, y0);
+          contactShadowPath.lineTo(baseIn0 - side * shW0, y0 - shLift0);
+          contactShadowPath.lineTo(baseIn1 - side * shW1, y1 - shLift1);
+          contactShadowPath.lineTo(baseIn1, y1);
+          contactShadowPath.close();
+          cv.drawPath(contactShadowPath, curbContactShadow);
+
+          // Yükseltilmiş 3D blok: taş yüksekliği yukarı doğru (negatif Y) kalkar
+          float hLift0 = dp(5.5f) + dp(13.0f) * p0;
+          float hLift1 = dp(5.5f) + dp(13.0f) * p1;
+          float topBlockW0 = dp(9.5f) + dp(21.0f) * p0;
+          float topBlockW1 = dp(9.5f) + dp(21.0f) * p1;
+
+          float inBaseX0 = baseIn0;
+          float inBaseX1 = baseIn1;
+          float inTopX0 = inBaseX0 - side * (dp(2.5f) + dp(6.0f) * p0);
+          float inTopX1 = inBaseX1 - side * (dp(2.5f) + dp(6.0f) * p1);
+          float inTopY0 = y0 - hLift0;
+          float inTopY1 = y1 - hLift1;
+
+          float outTopX0 = inTopX0 + side * topBlockW0;
+          float outTopX1 = inTopX1 + side * topBlockW1;
+          float outBaseX0 = inBaseX0 + side * (topBlockW0 * 0.94f);
+          float outBaseX1 = inBaseX1 + side * (topBlockW1 * 0.94f);
 
           int idxMod = Math.floorMod(i, 2);
-          int alpha = Math.min(252, (int) (175f + p1 * 77f));
-          int baseRgb = (idxMod == 0) ? (frostyRoad || weatherMode == FX_SNOW ? 0xE0F2FE : 0xF1F5F9) : 0xEAB308;
-          curbStone.setColor((alpha << 24) | baseRgb);
+          boolean isWhiteStone = (idxMod == 0);
+          int alpha = Math.min(252, (int) (185f + p1 * 67f));
 
-          stonePath.reset();
-          stonePath.moveTo(edgeX0, y0);
-          stonePath.lineTo(outerX0, y0);
-          stonePath.lineTo(outerX1, y1);
-          stonePath.lineTo(edgeX1, y1);
-          stonePath.close();
-          cv.drawPath(stonePath, curbStone);
+          int topRgb;
+          int riserRgb;
+          int outerRgb;
+          if (isWhiteStone) {
+            topRgb = (frostyRoad || weatherMode == FX_SNOW) ? 0xE0F2FE : 0xF8FAFC;
+            riserRgb = (frostyRoad || weatherMode == FX_SNOW) ? 0x94A3B8 : 0xCBD5E1;
+            outerRgb = 0x334155;
+          } else {
+            topRgb = 0xFACC15;
+            riserRgb = 0xCA8A04;
+            outerRgb = 0x713F12;
+          }
 
-          // 3D pah parlaması (üst iç kenar)
-          float bev0 = side * (dp(2.2f) + dp(4.5f) * p0);
-          float bev1 = side * (dp(2.2f) + dp(4.5f) * p1);
-          int bevelAlpha = Math.min(230, (int) (120f + p1 * 110f));
-          curbBevel.setColor((bevelAlpha << 24) | (idxMod == 0 ? 0xFFFFFF : 0xFEF08A));
-          bevelPath.reset();
-          bevelPath.moveTo(edgeX0, y0);
-          bevelPath.lineTo(edgeX0 + bev0, y0);
-          bevelPath.lineTo(edgeX1 + bev1, y1);
-          bevelPath.lineTo(edgeX1, y1);
-          bevelPath.close();
-          cv.drawPath(bevelPath, curbBevel);
+          // 1) Dış yan duvar (koyu derinlik yüzü)
+          curbOuterWall.setColor((alpha << 24) | outerRgb);
+          outerWallPath.reset();
+          outerWallPath.moveTo(outTopX0, inTopY0);
+          outerWallPath.lineTo(outBaseX0, y0);
+          outerWallPath.lineTo(outBaseX1, y1);
+          outerWallPath.lineTo(outTopX1, inTopY1);
+          outerWallPath.close();
+          cv.drawPath(outerWallPath, curbOuterWall);
 
-          // 3D dış derinlik gölgesi
-          float shDx0 = side * (dp(3.5f) + dp(8.0f) * p0);
-          float shDx1 = side * (dp(3.5f) + dp(8.0f) * p1);
-          float shDy0 = -(dp(3.0f) + dp(7.0f) * p0);
-          float shDy1 = -(dp(3.0f) + dp(7.0f) * p1);
-          int shadowAlpha = Math.min(235, (int) (130f + p1 * 105f));
-          int shadowRgb = (idxMod == 0) ? 0x060913 : 0x422006;
-          curbShadow.setColor((shadowAlpha << 24) | shadowRgb);
+          // 2) Yol tarafındaki dik alın yüzeyi (3D kalınlık duvarı)
+          curbRiserFace.setColor((alpha << 24) | riserRgb);
+          riserFacePath.reset();
+          riserFacePath.moveTo(inTopX0, inTopY0);
+          riserFacePath.lineTo(inBaseX0, y0);
+          riserFacePath.lineTo(inBaseX1, y1);
+          riserFacePath.lineTo(inTopX1, inTopY1);
+          riserFacePath.close();
+          cv.drawPath(riserFacePath, curbRiserFace);
 
-          shadowPath.reset();
-          shadowPath.moveTo(outerX0, y0);
-          shadowPath.lineTo(outerX0 + shDx0, y0 + shDy0);
-          shadowPath.lineTo(outerX1 + shDx1, y1 + shDy1);
-          shadowPath.lineTo(outerX1, y1);
-          shadowPath.close();
-          cv.drawPath(shadowPath, curbShadow);
+          // 3) Kaldırım bloğunun parlak üst yüzeyi
+          curbTopFace.setColor((alpha << 24) | topRgb);
+          topFacePath.reset();
+          topFacePath.moveTo(inTopX0, inTopY0);
+          topFacePath.lineTo(outTopX0, inTopY0);
+          topFacePath.lineTo(outTopX1, inTopY1);
+          topFacePath.lineTo(inTopX1, inTopY1);
+          topFacePath.close();
+          cv.drawPath(topFacePath, curbTopFace);
         }
       }
 
@@ -3615,7 +3709,7 @@ public class Home extends Activity {
         cv.drawLine(cx, y0, cx, y1, centerDash);
       }
 
-      sideLine.setStrokeWidth(dp(3.6f));
+      sideLine.setStrokeWidth(dp(3.4f));
       cv.drawLine(cx - topHalf * 0.98f, topY, cx - botHalf * 0.98f, botY, sideLine);
       cv.drawLine(cx + topHalf * 0.98f, topY, cx + botHalf * 0.98f, botY, sideLine);
 
@@ -3644,14 +3738,14 @@ public class Home extends Activity {
       }
 
       if (weatherMode == FX_RAIN) {
-        rainPaint.setStrokeWidth(dp(2.0f));
-        float tilt = dp(6.0f) + Math.min(dp(8f), effSpeed * 0.35f);
+        rainPaint.setStrokeWidth(dp(1.5f));
+        float tilt = dp(5.5f) + Math.min(dp(7f), effSpeed * 0.30f);
         for (int i = 0; i < rx.length; i++) {
           float x = rx[i] * w;
           float y = ry[i] * h;
-          float len = dp(22f) * rsize[i];
+          float len = dp(18f) * rsize[i];
           cv.drawLine(x, y, x - tilt, y + len, rainPaint);
-          ry[i] += dt * (1.25f + rspeed[i] * 0.95f + effSpeed * 0.03f);
+          ry[i] += dt * (1.20f + rspeed[i] * 0.90f + effSpeed * 0.03f);
           rx[i] -= dt * (0.08f + effSpeed * 0.005f);
           if (ry[i] > 1.05f) { ry[i] = -0.05f; rx[i] = rng.nextFloat(); }
           if (rx[i] < -0.05f) rx[i] = 1.05f;
@@ -3662,8 +3756,8 @@ public class Home extends Activity {
           float y = ry[i] * h;
           rphase[i] += dt * (2.0f + rspeed[i]);
           float sway = (float) Math.sin(rphase[i]) * dp(11f);
-          float rad = dp(3.6f) * rsize[i];
-          cv.drawCircle(x + sway, y, rad * 1.9f, snowHaloPaint);
+          float rad = dp(3.4f) * rsize[i];
+          cv.drawCircle(x + sway, y, rad * 1.85f, snowHaloPaint);
           cv.drawCircle(x + sway, y, rad, snowPaint);
           ry[i] += dt * (0.34f + rspeed[i] * 0.25f + effSpeed * 0.01f);
           if (ry[i] > 1.05f) { ry[i] = -0.05f; rx[i] = rng.nextFloat(); }
@@ -3683,7 +3777,7 @@ public class Home extends Activity {
   // ================= Test menüsü =================
 
   void openSimulationTestMenu() {
-    android.widget.ScrollView scroller = new android.widget.ScrollView(this);
+    ScrollView scroller = new ScrollView(this);
     scroller.setFillViewport(true);
     scroller.setMinimumWidth(dp(560));
 
@@ -4289,7 +4383,7 @@ public class Home extends Activity {
   }
 
   void showCandidatePickerDialog(final String query, final List<SearchCandidate> items) {
-    android.widget.ScrollView scroller = new android.widget.ScrollView(this);
+    ScrollView scroller = new ScrollView(this);
     scroller.setFillViewport(true);
     LinearLayout box = new LinearLayout(this);
     box.setOrientation(LinearLayout.VERTICAL);
