@@ -127,7 +127,7 @@ public class Home extends Activity {
   org.osmdroid.views.overlay.Marker homeMapMarker;
   org.osmdroid.views.overlay.Polyline navRouteLine;
   LinearLayout navBannerBox;
-  TextView navBannerTv, navVoiceToggleTv, winterIconView, weatherAlertView;
+  TextView navBannerTv, navVoiceToggleTv, navCancelTv, winterIconView, weatherAlertView;
   android.speech.tts.TextToSpeech navTts;
   boolean navTtsReady = false;
   String lastNavSpoken = "", lastSpokenNavQuery = "", navTargetLabel = "";
@@ -1015,6 +1015,30 @@ public class Home extends Activity {
 
     box.addView(homeRow, hrl);
 
+    if (navTargetPt != null || !navSteps.isEmpty()) {
+      TextView cancelRouteBtn = new TextView(this);
+      cancelRouteBtn.setText("✕ Rotayı İptal Et");
+      cancelRouteBtn.setTextColor(0xFFFFFFFF);
+      cancelRouteBtn.setTextSize(16);
+      cancelRouteBtn.setTypeface(cancelRouteBtn.getTypeface(), android.graphics.Typeface.BOLD);
+      cancelRouteBtn.setGravity(Gravity.CENTER);
+      cancelRouteBtn.setMinHeight(dp(60));
+      cancelRouteBtn.setPadding(dp(14), dp(12), dp(14), dp(12));
+      GradientDrawable cBg = new GradientDrawable();
+      cBg.setColor(0xFF991B1B);
+      cBg.setCornerRadius(dp(16));
+      cancelRouteBtn.setBackground(cBg);
+      press(cancelRouteBtn);
+      cancelRouteBtn.setOnClickListener(v -> {
+        clearNavRoute();
+        if (dlgRef[0] != null) dlgRef[0].dismiss();
+        Toast.makeText(this, "Rota iptal edildi", Toast.LENGTH_SHORT).show();
+      });
+      LinearLayout.LayoutParams crl = new LinearLayout.LayoutParams(-1, dp(60));
+      crl.topMargin = dp(12);
+      box.addView(cancelRouteBtn, crl);
+    }
+
     AlertDialog dlg = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
         .setTitle("Nereye Gitmek İstiyorsun?")
         .setView(scroller)
@@ -1135,29 +1159,6 @@ public class Home extends Activity {
     gl.setMargins(0, 0, dp(18), dp(170));
     box.addView(gear, gl);
     gearBtn = gear;
-
-    ImageView homeBtn = new ImageView(this);
-    homeBtn.setImageDrawable(new HomeHouseDrawable());
-    homeBtn.setPadding(dp(13), dp(13), dp(13), dp(13));
-    GradientDrawable hb = new GradientDrawable();
-    hb.setShape(GradientDrawable.OVAL);
-    hb.setColor(0xF2FFFFFF);
-    homeBtn.setBackground(hb);
-    homeBtn.setElevation(dp(6));
-    homeBtn.setContentDescription("Evim");
-    homeBtn.setOnClickListener(v -> {
-      GeoPoint hp = getSavedHomePoint();
-      if (hp == null) {
-        saveCurrentLocationAsHome();
-      } else {
-        following = false;
-        map.getController().animateTo(hp);
-      }
-    });
-    press(homeBtn);
-    FrameLayout.LayoutParams hbl = new FrameLayout.LayoutParams(dp(54), dp(54), Gravity.BOTTOM | Gravity.END);
-    hbl.setMargins(0, 0, dp(18), dp(236));
-    box.addView(homeBtn, hbl);
 
     LinearLayout bar = new LinearLayout(this);
     bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -3025,24 +3026,6 @@ public class Home extends Activity {
     }
   }
 
-  static class HomeHouseDrawable extends Shape {
-    @Override public void draw(Canvas c) {
-      Rect b = getBounds();
-      float cx = b.exactCenterX(), cy = b.exactCenterY(), s = Math.min(b.width(), b.height());
-      p.setStyle(Paint.Style.FILL);
-      p.setColor(0xFF0284C7);
-      Path roof = new Path();
-      roof.moveTo(cx, cy - s * 0.44f);
-      roof.lineTo(cx - s * 0.46f, cy - s * 0.04f);
-      roof.lineTo(cx + s * 0.46f, cy - s * 0.04f);
-      roof.close();
-      c.drawPath(roof, p);
-      c.drawRect(cx - s * 0.32f, cy - s * 0.06f, cx + s * 0.32f, cy + s * 0.40f, p);
-      p.setColor(0xFFFFFFFF);
-      c.drawRect(cx - s * 0.10f, cy + s * 0.10f, cx + s * 0.10f, cy + s * 0.40f, p);
-    }
-  }
-
   static class Target extends Shape {
     @Override public void draw(Canvas c) {
       float w = getBounds().width(), x = getBounds().left + w / 2, y = getBounds().top + getBounds().height() / 2f;
@@ -3683,7 +3666,7 @@ public class Home extends Activity {
 
     navBannerTv = new TextView(this);
     navBannerTv.setTextColor(0xFFFFFFFF);
-    navBannerTv.setTextSize(21);
+    navBannerTv.setTextSize(20);
     navBannerTv.setTypeface(navBannerTv.getTypeface(), android.graphics.Typeface.BOLD);
     navBannerTv.setMaxLines(2);
     navBannerBox.addView(navBannerTv, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -3694,13 +3677,34 @@ public class Home extends Activity {
     navVoiceToggleTv.setTypeface(navVoiceToggleTv.getTypeface(), android.graphics.Typeface.BOLD);
     navVoiceToggleTv.setGravity(Gravity.CENTER);
     navVoiceToggleTv.setMinHeight(dp(56));
-    navVoiceToggleTv.setPadding(dp(16), dp(10), dp(16), dp(10));
+    navVoiceToggleTv.setPadding(dp(14), dp(10), dp(14), dp(10));
     LinearLayout.LayoutParams vtLp = new LinearLayout.LayoutParams(-2, -2);
-    vtLp.leftMargin = dp(12);
+    vtLp.leftMargin = dp(10);
     navBannerBox.addView(navVoiceToggleTv, vtLp);
     press(navVoiceToggleTv);
     navVoiceToggleTv.setOnClickListener(v -> toggleNavVoiceEnabled());
     syncNavVoiceToggleUi();
+
+    navCancelTv = new TextView(this);
+    navCancelTv.setText("✕ İptal");
+    navCancelTv.setTextColor(0xFFFFFFFF);
+    navCancelTv.setTextSize(15);
+    navCancelTv.setTypeface(navCancelTv.getTypeface(), android.graphics.Typeface.BOLD);
+    navCancelTv.setGravity(Gravity.CENTER);
+    navCancelTv.setMinHeight(dp(56));
+    navCancelTv.setPadding(dp(16), dp(10), dp(16), dp(10));
+    GradientDrawable cBg = new GradientDrawable();
+    cBg.setColor(0xFF991B1B);
+    cBg.setCornerRadius(dp(14));
+    navCancelTv.setBackground(cBg);
+    LinearLayout.LayoutParams ncLp = new LinearLayout.LayoutParams(-2, -2);
+    ncLp.leftMargin = dp(10);
+    navBannerBox.addView(navCancelTv, ncLp);
+    press(navCancelTv);
+    navCancelTv.setOnClickListener(v -> {
+      clearNavRoute();
+      Toast.makeText(this, "Rota iptal edildi", Toast.LENGTH_SHORT).show();
+    });
 
     FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2);
     lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
