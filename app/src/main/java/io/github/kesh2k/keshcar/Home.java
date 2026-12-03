@@ -102,6 +102,11 @@ public class Home extends Activity {
   };
   static final int SLOTS = 6;
 
+  static final int PICK_CAR_ON = 43;
+  static final int PICK_CAR_OFF = 44;
+  static final String CAR_ON_PHOTO = "car_on_photo";
+  static final String CAR_OFF_PHOTO = "car_off_photo";
+
   final Handler ui = new Handler(Looper.getMainLooper());
   FrameLayout root, drawer;
   TextView streetLabel, clock, dockTemp, speedNum, street, mTitle, mArtist, mApp;
@@ -175,6 +180,7 @@ public class Home extends Activity {
     startMedia();
     startStatus();
     maybeWeather();
+    attachRoadAndWeatherToCurrentPage();
   }
 
   @Override protected void onResume() {
@@ -182,6 +188,7 @@ public class Home extends Activity {
     immersive();
     map.onResume();
     updateClock();
+    attachRoadAndWeatherToCurrentPage();
     enlargeWifiBluetoothIcons(findViewById(android.R.id.content));
   }
 
@@ -409,6 +416,7 @@ public class Home extends Activity {
     dotsBar = dl;
     pager.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, orr, ob) -> placePages(false));
     paintDots();
+    attachRoadAndWeatherToCurrentPage();
     return pager;
   }
 
@@ -422,22 +430,47 @@ public class Home extends Activity {
   }
 
   void showPage(int p) {
-    if (p == page) return;
+    if (p == page) {
+      attachRoadAndWeatherToCurrentPage();
+      return;
+    }
     page = p;
     paintDots();
     placePages(true);
+    attachRoadAndWeatherToCurrentPage();
     if (p == 1) updateTrip();
   }
 
   void placePages(boolean anim) {
     int w = pager.getWidth();
     if (w == 0) return;
-    View mapBox = pager.getChildAt(0);
+    View mapBoxView = pager.getChildAt(0);
     float mx = page == 0 ? 0 : -w, cx = page == 0 ? w : 0;
     if (anim) {
-      mapBox.animate().translationX(mx).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+      mapBoxView.animate().translationX(mx).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
       carPage.animate().translationX(cx).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-    } else { mapBox.setTranslationX(mx); carPage.setTranslationX(cx); }
+    } else {
+      mapBoxView.setTranslationX(mx);
+      carPage.setTranslationX(cx);
+    }
+    attachRoadAndWeatherToCurrentPage();
+  }
+
+  void attachRoadAndWeatherToCurrentPage() {
+    if (roadView == null || carPage == null) return;
+    ViewGroup oldParent = (ViewGroup) roadView.getParent();
+    if (oldParent != null && oldParent != carPage) {
+      oldParent.removeView(roadView);
+    }
+    if (carPage instanceof FrameLayout) {
+      FrameLayout carFrame = (FrameLayout) carPage;
+      if (roadView.getParent() != carFrame) {
+        int idx = Math.min(2, carFrame.getChildCount());
+        carFrame.addView(roadView, idx, new FrameLayout.LayoutParams(-1, -1));
+      }
+      roadView.setVisibility(page == 1 ? View.VISIBLE : View.INVISIBLE);
+      roadView.invalidate();
+    }
   }
 
   class Pager extends FrameLayout {
@@ -630,10 +663,40 @@ public class Home extends Activity {
     carDetails.setText(n.isEmpty() && d.isEmpty() ? getString(R.string.car_default_details) : d);
   }
 
+  void refreshCarVisualByMotion() {
+    if (carImg == null) return;
+    float activeMps = simMotionActive ? simSpeedMps : Math.max(0f, lastMps);
+    boolean moving = activeMps >= 0.65f;
+    File customFile = new File(getFilesDir(), moving ? CAR_ON_PHOTO : CAR_OFF_PHOTO);
+    if (customFile.isFile()) {
+      new Thread(() -> {
+        final Bitmap b = BitmapFactory.decodeFile(customFile.getPath());
+        ui.post(() -> {
+          if (b != null) carImg.setImageBitmap(b);
+          else loadCarImage();
+        });
+      }).start();
+      return;
+    }
+    loadCarImage();
+  }
+
   void loadCarImage() {
+    if (carImg == null) return;
+    boolean moving = (simMotionActive ? simSpeedMps : Math.max(0f, lastMps)) >= 0.65f;
+    File stateFile = new File(getFilesDir(), moving ? CAR_ON_PHOTO : CAR_OFF_PHOTO);
+    if (stateFile.isFile()) {
+      new Thread(() -> {
+        final Bitmap b = BitmapFactory.decodeFile(stateFile.getPath());
+        ui.post(() -> {
+          if (b != null) carImg.setImageBitmap(b);
+          else carImg.setImageResource(moving ? R.drawable.car_on : R.drawable.car_off);
+        });
+      }).start();
+      return;
+    }
     final File f = new File(getFilesDir(), CAR_PHOTO);
     if (!f.isFile()) {
-      boolean moving = (simMotionActive ? simSpeedMps : Math.max(0f, lastMps)) >= 0.65f;
       carImg.setImageResource(moving ? R.drawable.car_on : R.drawable.car_off);
       return;
     }
@@ -641,10 +704,7 @@ public class Home extends Activity {
       final Bitmap b = BitmapFactory.decodeFile(f.getPath());
       ui.post(() -> {
         if (b != null) carImg.setImageBitmap(b);
-        else {
-          boolean moving = (simMotionActive ? simSpeedMps : Math.max(0f, lastMps)) >= 0.65f;
-          carImg.setImageResource(moving ? R.drawable.car_on : R.drawable.car_off);
-        }
+        else carImg.setImageResource(moving ? R.drawable.car_on : R.drawable.car_off);
       });
     }).start();
   }
@@ -664,6 +724,44 @@ public class Home extends Activity {
       e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
       form.addView(e, new LinearLayout.LayoutParams(-1, -2));
     }
+
+    LinearLayout stateRow = new LinearLayout(this);
+    stateRow.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout.LayoutParams srl = new LinearLayout.LayoutParams(-1, -2);
+    srl.topMargin = dp(12);
+
+    TextView pickOnBtn = chip("🟢 car_on Seç");
+    pickOnBtn.setOnClickListener(v -> {
+      Intent get = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+      try { startActivityForResult(get, PICK_CAR_ON); }
+      catch (Exception e) { Toast.makeText(this, R.string.car_no_gallery, Toast.LENGTH_LONG).show(); }
+    });
+    stateRow.addView(pickOnBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+
+    TextView pickOffBtn = chip("⚪ car_off Seç");
+    pickOffBtn.setOnClickListener(v -> {
+      Intent get = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+      try { startActivityForResult(get, PICK_CAR_OFF); }
+      catch (Exception e) { Toast.makeText(this, R.string.car_no_gallery, Toast.LENGTH_LONG).show(); }
+    });
+    LinearLayout.LayoutParams offLp = new LinearLayout.LayoutParams(0, -2, 1f);
+    offLp.leftMargin = dp(8);
+    stateRow.addView(pickOffBtn, offLp);
+    form.addView(stateRow, srl);
+
+    TextView resetStatesBtn = chip("↩ Varsayılana Dön");
+    LinearLayout.LayoutParams rsl = new LinearLayout.LayoutParams(-2, -2);
+    rsl.topMargin = dp(10);
+    form.addView(resetStatesBtn, rsl);
+    resetStatesBtn.setOnClickListener(v -> {
+      File fOn = new File(getFilesDir(), CAR_ON_PHOTO);
+      File fOff = new File(getFilesDir(), CAR_OFF_PHOTO);
+      if (fOn.isFile()) fOn.delete();
+      if (fOff.isFile()) fOff.delete();
+      loadCarImage();
+      Toast.makeText(this, "Varsayılan car_on / car_off görsellerine dönüldü", Toast.LENGTH_SHORT).show();
+    });
+
     final Runnable save = () -> {
       sp.edit().putString("car_name", name.getText().toString().trim()).putString("car_details", details.getText().toString().trim()).apply();
       showCarInfo();
@@ -739,6 +837,23 @@ public class Home extends Activity {
     super.onActivityResult(req, res, data);
     if (res != RESULT_OK || data == null || data.getData() == null) return;
     if (req == PICK_STREETS) { importStreets(data.getData()); return; }
+    if (req == PICK_CAR_ON || req == PICK_CAR_OFF) {
+      final String targetName = (req == PICK_CAR_ON) ? CAR_ON_PHOTO : CAR_OFF_PHOTO;
+      final String label = (req == PICK_CAR_ON) ? "car_on" : "car_off";
+      final android.net.Uri uri = data.getData();
+      new Thread(() -> {
+        final boolean ok = saveNamedCarPhoto(uri, targetName);
+        ui.post(() -> {
+          if (ok) {
+            loadCarImage();
+            Toast.makeText(this, label + " resmi güncellendi", Toast.LENGTH_SHORT).show();
+          } else {
+            Toast.makeText(this, R.string.car_photo_error, Toast.LENGTH_LONG).show();
+          }
+        });
+      }).start();
+      return;
+    }
     if (req != PICK_PHOTO) return;
     final android.net.Uri uri = data.getData();
     new Thread(() -> {
@@ -747,7 +862,7 @@ public class Home extends Activity {
     }).start();
   }
 
-  boolean saveCarPhoto(android.net.Uri uri) {
+  boolean saveNamedCarPhoto(android.net.Uri uri, String targetName) {
     try {
       BitmapFactory.Options o = new BitmapFactory.Options();
       o.inJustDecodeBounds = true;
@@ -772,13 +887,17 @@ public class Home extends Activity {
         m.postRotate(rot);
         b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
       }
-      File tmp = new File(getFilesDir(), CAR_PHOTO + ".tmp");
+      File tmp = new File(getFilesDir(), targetName + ".tmp");
       try (FileOutputStream out = new FileOutputStream(tmp)) {
         if (b.hasAlpha()) b.compress(Bitmap.CompressFormat.PNG, 100, out);
         else b.compress(Bitmap.CompressFormat.JPEG, 90, out);
       }
-      return tmp.renameTo(new File(getFilesDir(), CAR_PHOTO));
+      return tmp.renameTo(new File(getFilesDir(), targetName));
     } catch (Exception | OutOfMemoryError e) { return false; }
+  }
+
+  boolean saveCarPhoto(android.net.Uri uri) {
+    return saveNamedCarPhoto(uri, CAR_PHOTO);
   }
 
   TextView stat(LinearLayout row, String label) {
@@ -1077,7 +1196,7 @@ public class Home extends Activity {
 
     roadView = new RoadMotionView(this);
     roadView.setElevation(dp(3));
-    box.addView(roadView, new FrameLayout.LayoutParams(-1, -1));
+    roadView.setVisibility(View.INVISIBLE);
 
     TextView attr = text(10, 0xCCFFFFFF, "sans-serif");
     attr.setText(R.string.osm_attribution);
@@ -1581,13 +1700,6 @@ public class Home extends Activity {
     LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(-2, -2);
     il.topMargin = dp(10);
     col.addView(imp, il);
-
-    settingsHead(col, R.string.settings);
-    TextView simBtn = chip("Sürüş & Hava Test Menüsü");
-    simBtn.setOnClickListener(v -> { if (settingsDlg != null) settingsDlg.dismiss(); openSimulationTestMenu(); });
-    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-2, -2);
-    slp.topMargin = dp(10);
-    col.addView(simBtn, slp);
   }
 
   void editServer() {
@@ -2146,10 +2258,15 @@ public class Home extends Activity {
       if (roadView != null) roadView.setSpeedMps(mps);
     }
     if (carImg != null) {
-      File photo = new File(getFilesDir(), CAR_PHOTO);
-      if (!photo.isFile()) {
-        float activeMps = simMotionActive ? simSpeedMps : mps;
-        carImg.setImageResource(activeMps >= 0.65f ? R.drawable.car_on : R.drawable.car_off);
+      float activeMps = simMotionActive ? simSpeedMps : mps;
+      File stateFile = new File(getFilesDir(), activeMps >= 0.65f ? CAR_ON_PHOTO : CAR_OFF_PHOTO);
+      if (!stateFile.isFile()) {
+        File photo = new File(getFilesDir(), CAR_PHOTO);
+        if (!photo.isFile()) {
+          carImg.setImageResource(activeMps >= 0.65f ? R.drawable.car_on : R.drawable.car_off);
+        }
+      } else {
+        loadCarImage();
       }
     }
     if (l.hasBearing() && mps > 1.5f) { heading = l.getBearing(); headingOk = true; }
@@ -3495,9 +3612,14 @@ public class Home extends Activity {
     lastMps = simMotionActive ? simSpeedMps : 0f;
     if (roadView != null) roadView.setSpeedMps(lastMps);
     if (carImg != null) {
-      File photo = new File(getFilesDir(), CAR_PHOTO);
-      if (!photo.isFile()) {
-        carImg.setImageResource(lastMps >= 0.65f ? R.drawable.car_on : R.drawable.car_off);
+      File stateFile = new File(getFilesDir(), lastMps >= 0.65f ? CAR_ON_PHOTO : CAR_OFF_PHOTO);
+      if (stateFile.isFile()) {
+        loadCarImage();
+      } else {
+        File photo = new File(getFilesDir(), CAR_PHOTO);
+        if (!photo.isFile()) {
+          carImg.setImageResource(lastMps >= 0.65f ? R.drawable.car_on : R.drawable.car_off);
+        }
       }
     }
     if (speedNum != null) speedNum.setText(String.valueOf(Math.round(lastMps * 3.6f)));
@@ -3513,8 +3635,13 @@ public class Home extends Activity {
     smoothedSpeedMps = 0f;
     if (roadView != null) { roadView.setSpeedMps(0f); roadView.setWeatherMode(RoadMotionView.FX_NONE); roadView.setFrostyRoad(false); }
     if (carImg != null) {
-      File photo = new File(getFilesDir(), CAR_PHOTO);
-      if (!photo.isFile()) carImg.setImageResource(R.drawable.car_off);
+      File stateFile = new File(getFilesDir(), CAR_OFF_PHOTO);
+      if (stateFile.isFile()) {
+        loadCarImage();
+      } else {
+        File photo = new File(getFilesDir(), CAR_PHOTO);
+        if (!photo.isFile()) carImg.setImageResource(R.drawable.car_off);
+      }
     }
     if (speedNum != null) speedNum.setText("0");
     restoreWeatherSnapshotIfNeeded();
@@ -4123,9 +4250,14 @@ public class Home extends Activity {
       lastMps = spd;
       if (roadView != null) roadView.setSpeedMps(spd);
       if (carImg != null) {
-        File photo = new File(getFilesDir(), CAR_PHOTO);
-        if (!photo.isFile()) {
-          carImg.setImageResource(spd >= 0.65f ? R.drawable.car_on : R.drawable.car_off);
+        File stateFile = new File(getFilesDir(), spd >= 0.65f ? CAR_ON_PHOTO : CAR_OFF_PHOTO);
+        if (stateFile.isFile()) {
+          loadCarImage();
+        } else {
+          File photo = new File(getFilesDir(), CAR_PHOTO);
+          if (!photo.isFile()) {
+            carImg.setImageResource(spd >= 0.65f ? R.drawable.car_on : R.drawable.car_off);
+          }
         }
       }
       if (speedNum != null) speedNum.setText(String.valueOf(Math.round(spd * 3.6f)));
