@@ -3301,17 +3301,17 @@ public class Home extends Activity {
       roadFill.setStyle(Paint.Style.FILL);
       horizonLine.setStyle(Paint.Style.STROKE);
       horizonLine.setStrokeCap(Paint.Cap.ROUND);
-      horizonLine.setColor(0x5594A3B8);
+      horizonLine.setColor(0x88CBD5E1);
 
       horizonBadgeBg.setStyle(Paint.Style.FILL);
-      horizonBadgeBg.setColor(0xD90F172A);
+      horizonBadgeBg.setColor(0xF00F172A);
 
       horizonBadgeBorder.setStyle(Paint.Style.STROKE);
-      horizonBadgeBorder.setColor(0x66FFFFFF);
-      horizonBadgeBorder.setStrokeWidth(dp(1.2f));
+      horizonBadgeBorder.setColor(0xCC38BDF8);
+      horizonBadgeBorder.setStrokeWidth(dp(1.4f));
 
       horizonSpeedPaint.setColor(0xFFFFFFFF);
-      horizonSpeedPaint.setTextSize(dp(17f));
+      horizonSpeedPaint.setTextSize(dp(16f));
       horizonSpeedPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
       horizonSpeedPaint.setTextAlign(Paint.Align.CENTER);
 
@@ -3394,7 +3394,7 @@ public class Home extends Activity {
       boolean drivingFast = effSpeed > 0.05f;
       boolean weatherAnim = weatherMode == FX_RAIN || weatherMode == FX_SNOW;
 
-      horizonLine.setStrokeWidth(dp(1.2f));
+      horizonLine.setStrokeWidth(dp(1.4f));
       cv.drawLine(w * 0.16f, topY, w * 0.84f, topY, horizonLine);
 
       Path roadPath = new Path();
@@ -3411,18 +3411,6 @@ public class Home extends Activity {
           android.graphics.Shader.TileMode.CLAMP);
       roadFill.setShader(asphalt);
       cv.drawPath(roadPath, roadFill);
-
-      String speedStr = horizonSpeedText();
-      float textW = horizonSpeedPaint.measureText(speedStr);
-      float pillW = Math.max(dp(64f), textW + dp(24f));
-      float pillH = dp(30f);
-      float pillLeft = cx - pillW * 0.5f;
-      float pillTop = topY + dp(8f);
-      cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH, dp(12f), dp(12f), horizonBadgeBg);
-      cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH, dp(12f), dp(12f), horizonBadgeBorder);
-      Paint.FontMetrics fm = horizonSpeedPaint.getFontMetrics();
-      float textBaseline = pillTop + pillH * 0.5f - (fm.ascent + fm.descent) * 0.5f;
-      cv.drawText(speedStr, cx, textBaseline, horizonSpeedPaint);
 
       float span = botY - topY;
       int stoneCount = 11;
@@ -3504,6 +3492,19 @@ public class Home extends Activity {
       cv.drawLine(cx + topHalf * 0.98f, topY, cx + botHalf * 0.98f, botY, sideLine);
 
       cv.restore();
+
+      // Ufuk çizgisi (topY) üzerinde ortalanmış araç hız bilgisi
+      String speedStr = horizonSpeedText();
+      float textW = horizonSpeedPaint.measureText(speedStr);
+      float pillW = Math.max(dp(66f), textW + dp(24f));
+      float pillH = dp(28f);
+      float pillLeft = cx - pillW * 0.5f;
+      float pillTop = topY - pillH * 0.5f;
+      cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH, dp(14f), dp(14f), horizonBadgeBg);
+      cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillTop + pillH, dp(14f), dp(14f), horizonBadgeBorder);
+      Paint.FontMetrics fm = horizonSpeedPaint.getFontMetrics();
+      float textBaseline = pillTop + pillH * 0.5f - (fm.ascent + fm.descent) * 0.5f;
+      cv.drawText(speedStr, cx, textBaseline, horizonSpeedPaint);
 
       if (weatherMode == FX_FOG) {
         android.graphics.LinearGradient fogGrad = new android.graphics.LinearGradient(
