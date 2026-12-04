@@ -3584,110 +3584,119 @@ public class Home extends Activity {
         cv.drawPath(roadPath, roadSheen);
       }
 
-      // Yol kenarı derinlik gölgesi (kaldırım altı ortam gölgesi)
-      roadEdgeAO.setStrokeWidth(dp(6.5f));
-      cv.drawLine(cx - topHalf, topY, cx - botHalf, botY, roadEdgeAO);
-      cv.drawLine(cx + topHalf, topY, cx + botHalf, botY, roadEdgeAO);
-
+      // ===== HAFİF VE GERÇEKÇİ YOL KENARI =====
       float span = botY - topY;
-      int stoneCount = 10;
-      for (int side : new int[]{-1, 1}) {
-        for (int i = -1; i <= stoneCount + 1; i++) {
-          float t0 = (i + phase) / (float) stoneCount;
-          float t1 = (i + 0.84f + phase) / (float) stoneCount;
-          float ct0 = Math.max(0f, Math.min(1f, t0));
-          float ct1 = Math.max(0f, Math.min(1f, t1));
-          if (ct1 <= ct0) continue;
 
-          float p0 = roadPerspective(ct0);
-          float p1 = roadPerspective(ct1);
-          float y0 = topY + span * p0;
-          float y1 = topY + span * p1;
+      // Koyu yeşil banket
+      curbOuterWall.setStyle(Paint.Style.FILL);
+      curbOuterWall.setColor(0xFF172820);
+      for (int side = -1; side <= 1; side += 2) {
+        topFacePath.reset();
+        topFacePath.moveTo(cx + side * topHalf, topY);
+        topFacePath.lineTo(cx + side * (topHalf + w * 0.075f), topY);
+        topFacePath.lineTo(cx + side * (botHalf + w * 0.16f), botY);
+        topFacePath.lineTo(cx + side * botHalf, botY);
+        topFacePath.close();
+        cv.drawPath(topFacePath, curbOuterWall);
+      }
 
-          // Yerdeki temas gölgesi (kaldırım bloğunun asfalta/zemine oturan gölgesi)
-          float baseIn0 = cx + side * (topHalf + (botHalf - topHalf) * p0);
-          float baseIn1 = cx + side * (topHalf + (botHalf - topHalf) * p1);
-          float shW0 = dp(4.5f) + dp(10.0f) * p0;
-          float shW1 = dp(4.5f) + dp(10.0f) * p1;
-          float shLift0 = dp(2.0f) + dp(4.5f) * p0;
-          float shLift1 = dp(2.0f) + dp(4.5f) * p1;
+      // Mat gri beton bordür
+      curbRiserFace.setStyle(Paint.Style.FILL);
+      curbRiserFace.setColor(0xFF59636D);
+      curbTopFace.setStyle(Paint.Style.FILL);
+      curbTopFace.setColor(0xFFADB5BC);
+      for (int side = -1; side <= 1; side += 2) {
+        float innerTop = cx + side * topHalf;
+        float innerBot = cx + side * botHalf;
+        float outerTop = innerTop + side * dp(5f);
+        float outerBot = innerBot + side * dp(11f);
 
-          int cShAlpha = Math.min(180, (int) (75f + p1 * 105f));
-          curbContactShadow.setColor((cShAlpha << 24) | 0x020617);
-          contactShadowPath.reset();
-          contactShadowPath.moveTo(baseIn0, y0);
-          contactShadowPath.lineTo(baseIn0 - side * shW0, y0 - shLift0);
-          contactShadowPath.lineTo(baseIn1 - side * shW1, y1 - shLift1);
-          contactShadowPath.lineTo(baseIn1, y1);
-          contactShadowPath.close();
-          cv.drawPath(contactShadowPath, curbContactShadow);
+        topFacePath.reset();
+        topFacePath.moveTo(innerTop, topY);
+        topFacePath.lineTo(outerTop, topY);
+        topFacePath.lineTo(outerBot, botY);
+        topFacePath.lineTo(innerBot, botY);
+        topFacePath.close();
+        cv.drawPath(topFacePath, curbRiserFace);
 
-          // Yükseltilmiş 3D blok: taş yüksekliği yukarı doğru (negatif Y) kalkar
-          float hLift0 = dp(5.5f) + dp(13.0f) * p0;
-          float hLift1 = dp(5.5f) + dp(13.0f) * p1;
-          float topBlockW0 = dp(9.5f) + dp(21.0f) * p0;
-          float topBlockW1 = dp(9.5f) + dp(21.0f) * p1;
+        outerWallPath.reset();
+        outerWallPath.moveTo(innerTop, topY);
+        outerWallPath.lineTo(outerTop, topY);
+        outerWallPath.lineTo(outerBot, botY);
+        outerWallPath.lineTo(innerBot, botY);
+        outerWallPath.close();
+        cv.drawPath(outerWallPath, curbTopFace);
+      }
 
-          float inBaseX0 = baseIn0;
-          float inBaseX1 = baseIn1;
-          float inTopX0 = inBaseX0 - side * (dp(2.5f) + dp(6.0f) * p0);
-          float inTopX1 = inBaseX1 - side * (dp(2.5f) + dp(6.0f) * p1);
-          float inTopY0 = y0 - hLift0;
-          float inTopY1 = y1 - hLift1;
+      // Metal bariyer ve reflektörlü dikmeler
+      curbContactShadow.setStyle(Paint.Style.STROKE);
+      curbContactShadow.setStrokeCap(Paint.Cap.ROUND);
+      curbContactShadow.setColor(0xFF87939B);
+      for (int side = -1; side <= 1; side += 2) {
+        float railTopX = cx + side * (topHalf + w * 0.052f);
+        float railBotX = cx + side * (botHalf + w * 0.105f);
 
-          float outTopX0 = inTopX0 + side * topBlockW0;
-          float outTopX1 = inTopX1 + side * topBlockW1;
-          float outBaseX0 = inBaseX0 + side * (topBlockW0 * 0.94f);
-          float outBaseX1 = inBaseX1 + side * (topBlockW1 * 0.94f);
+        curbContactShadow.setStrokeWidth(dp(1.7f));
+        cv.drawLine(railTopX, topY + dp(3f), railBotX, botY, curbContactShadow);
 
-          int idxMod = Math.floorMod(i, 2);
-          boolean isPrimaryBlueStone = (idxMod == 0);
-          int alpha = Math.min(252, (int) (185f + p1 * 67f));
+        curbContactShadow.setColor(0xFF52616B);
+        curbContactShadow.setStrokeWidth(dp(1.1f));
+        cv.drawLine(railTopX + side * dp(2f), topY + dp(7f),
+            railBotX + side * dp(5f), botY + dp(5f), curbContactShadow);
 
-          int topRgb;
-          int riserRgb;
-          int outerRgb;
-          if (isPrimaryBlueStone) {
-            topRgb = (frostyRoad || weatherMode == FX_SNOW) ? 0x7DD3FC : 0x38BDF8;
-            riserRgb = (frostyRoad || weatherMode == FX_SNOW) ? 0x0284C7 : 0x0369A1;
-            outerRgb = 0x0C4A6E;
-          } else {
-            topRgb = (frostyRoad || weatherMode == FX_SNOW) ? 0xBAE6FD : 0x2563EB;
-            riserRgb = (frostyRoad || weatherMode == FX_SNOW) ? 0x38BDF8 : 0x1D4ED8;
-            outerRgb = 0x1E3A8A;
-          }
+        curbContactShadow.setColor(0xFF87939B);
 
-          // 1) Dış yan duvar (koyu derinlik yüzü)
-          curbOuterWall.setColor((alpha << 24) | outerRgb);
-          outerWallPath.reset();
-          outerWallPath.moveTo(outTopX0, inTopY0);
-          outerWallPath.lineTo(outBaseX0, y0);
-          outerWallPath.lineTo(outBaseX1, y1);
-          outerWallPath.lineTo(outTopX1, inTopY1);
-          outerWallPath.close();
-          cv.drawPath(outerWallPath, curbOuterWall);
+        for (int i = 0; i < 5; i++) {
+          float t = (i + phase) / 5f;
+          t -= (float) Math.floor(t);
+          float p = roadPerspective(t);
+          float y = topY + span * p;
+          float roadHalf = topHalf + (botHalf - topHalf) * p;
+          float postX = cx + side * (roadHalf + w * (0.052f + 0.053f * p));
+          float postH = dp(3f) + dp(8f) * p;
 
-          // 2) Yol tarafındaki dik alın yüzeyi (3D kalınlık duvarı)
-          curbRiserFace.setColor((alpha << 24) | riserRgb);
-          riserFacePath.reset();
-          riserFacePath.moveTo(inTopX0, inTopY0);
-          riserFacePath.lineTo(inBaseX0, y0);
-          riserFacePath.lineTo(inBaseX1, y1);
-          riserFacePath.lineTo(inTopX1, inTopY1);
-          riserFacePath.close();
-          cv.drawPath(riserFacePath, curbRiserFace);
+          curbContactShadow.setStrokeWidth(dp(1.2f) + dp(0.7f) * p);
+          cv.drawLine(postX, y - postH, postX, y + postH * 0.35f, curbContactShadow);
 
-          // 3) Kaldırım bloğunun parlak üst yüzeyi
-          curbTopFace.setColor((alpha << 24) | topRgb);
-          topFacePath.reset();
-          topFacePath.moveTo(inTopX0, inTopY0);
-          topFacePath.lineTo(outTopX0, inTopY0);
-          topFacePath.lineTo(outTopX1, inTopY1);
-          topFacePath.lineTo(inTopX1, inTopY1);
-          topFacePath.close();
-          cv.drawPath(topFacePath, curbTopFace);
+          curbTopFace.setColor(0xFFE5E7EB);
+          cv.drawCircle(postX, y - postH * 0.55f,
+              dp(1f) + dp(1f) * p, curbTopFace);
         }
       }
+
+      // Seyrek ağaç siluetleri
+      curbRiserFace.setStyle(Paint.Style.STROKE);
+      curbRiserFace.setStrokeCap(Paint.Cap.ROUND);
+      curbRiserFace.setColor(0xFF34483B);
+      curbOuterWall.setStyle(Paint.Style.FILL);
+      curbTopFace.setStyle(Paint.Style.FILL);
+
+      for (int side = -1; side <= 1; side += 2) {
+        for (int i = 0; i < 5; i++) {
+          float t = (i + phase * 0.72f) / 5f;
+          t -= (float) Math.floor(t);
+          float p = roadPerspective(t);
+          float y = topY + span * p;
+          float roadHalf = topHalf + (botHalf - topHalf) * p;
+
+          float treeX = cx + side * (roadHalf + w * (0.18f + 0.075f * p));
+          float treeH = dp(7f) + dp(27f) * p;
+          float crown = dp(3.5f) + dp(10f) * p;
+
+          curbRiserFace.setStrokeWidth(dp(1.4f) + dp(1.2f) * p);
+          cv.drawLine(treeX, y, treeX, y - treeH * 0.62f, curbRiserFace);
+
+          curbOuterWall.setColor((i % 2 == 0) ? 0xFF263D31 : 0xFF304638);
+          cv.drawCircle(treeX, y - treeH * 0.72f, crown, curbOuterWall);
+          cv.drawCircle(treeX - side * crown * 0.48f,
+              y - treeH * 0.58f, crown * 0.68f, curbOuterWall);
+        }
+      }
+
+      // Paint durumlarını sonraki çizimlere hazırla
+      curbContactShadow.setStyle(Paint.Style.FILL);
+      curbRiserFace.setStyle(Paint.Style.FILL);
+      curbTopFace.setStyle(Paint.Style.FILL);
 
       cv.save();
       cv.clipPath(roadPath);
@@ -3699,11 +3708,13 @@ public class Home extends Activity {
         float ct0 = Math.max(0f, Math.min(1f, t0));
         float ct1 = Math.max(0f, Math.min(1f, t1));
         if (ct1 <= ct0) continue;
+
         float p0 = roadPerspective(ct0);
         float p1 = roadPerspective(ct1);
         float y0 = topY + span * p0;
         float y1 = topY + span * p1;
         int alpha = (int) Math.min(245f, 95f + p1 * 150f);
+
         centerDash.setColor((alpha << 24) | (frostyRoad || weatherMode == FX_SNOW ? 0xBAE6FD : 0xF8FAFC));
         centerDash.setStrokeWidth(Math.max(dp(2.5f), dp(3.0f) + dp(4.5f) * p1));
         cv.drawLine(cx, y0, cx, y1, centerDash);
@@ -3715,7 +3726,7 @@ public class Home extends Activity {
 
       cv.restore();
 
-      // Ufuk çizgisinin (topY) yukarısında, büyütülmüş araç hız göstergesi
+      // Hız göstergesi
       String speedStr = horizonSpeedText();
       float textW = horizonSpeedPaint.measureText(speedStr);
       float pillW = Math.max(dp(116f), textW + dp(34f));
@@ -3723,10 +3734,15 @@ public class Home extends Activity {
       float pillLeft = cx - pillW * 0.5f;
       float pillBottom = topY - dp(6f);
       float pillTop = pillBottom - pillH;
-      cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillBottom, dp(18f), dp(18f), horizonBadgeBg);
-      cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillBottom, dp(18f), dp(18f), horizonBadgeBorder);
+
+      cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillBottom,
+          dp(18f), dp(18f), horizonBadgeBg);
+      cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillBottom,
+          dp(18f), dp(18f), horizonBadgeBorder);
+
       horizonSpeedPaint.getFontMetrics(speedFm);
-      float textBaseline = pillTop + pillH * 0.5f - (speedFm.ascent + speedFm.descent) * 0.5f;
+      float textBaseline = pillTop + pillH * 0.5f -
+          (speedFm.ascent + speedFm.descent) * 0.5f;
       cv.drawText(speedStr, cx, textBaseline, horizonSpeedPaint);
 
       if (weatherMode == FX_FOG) {
@@ -3740,27 +3756,42 @@ public class Home extends Activity {
       if (weatherMode == FX_RAIN) {
         rainPaint.setStrokeWidth(dp(1.5f));
         float tilt = dp(5.5f) + Math.min(dp(7f), effSpeed * 0.30f);
+
         for (int i = 0; i < rx.length; i++) {
           float x = rx[i] * w;
           float y = ry[i] * h;
           float len = dp(18f) * rsize[i];
+
           cv.drawLine(x, y, x - tilt, y + len, rainPaint);
+
           ry[i] += dt * (1.20f + rspeed[i] * 0.90f + effSpeed * 0.03f);
           rx[i] -= dt * (0.08f + effSpeed * 0.005f);
-          if (ry[i] > 1.05f) { ry[i] = -0.05f; rx[i] = rng.nextFloat(); }
+
+          if (ry[i] > 1.05f) {
+            ry[i] = -0.05f;
+            rx[i] = rng.nextFloat();
+          }
           if (rx[i] < -0.05f) rx[i] = 1.05f;
         }
+
       } else if (weatherMode == FX_SNOW) {
         for (int i = 0; i < rx.length; i++) {
           float x = rx[i] * w;
           float y = ry[i] * h;
+
           rphase[i] += dt * (2.0f + rspeed[i]);
           float sway = (float) Math.sin(rphase[i]) * dp(11f);
           float rad = dp(3.4f) * rsize[i];
+
           cv.drawCircle(x + sway, y, rad * 1.85f, snowHaloPaint);
           cv.drawCircle(x + sway, y, rad, snowPaint);
+
           ry[i] += dt * (0.34f + rspeed[i] * 0.25f + effSpeed * 0.01f);
-          if (ry[i] > 1.05f) { ry[i] = -0.05f; rx[i] = rng.nextFloat(); }
+
+          if (ry[i] > 1.05f) {
+            ry[i] = -0.05f;
+            rx[i] = rng.nextFloat();
+          }
         }
       }
 
@@ -3768,6 +3799,7 @@ public class Home extends Activity {
         float rate = Math.max(effSpeed * 0.45f, 0.75f);
         phase = (phase + rate * dt) % 1.0f;
       }
+
       if (drivingFast || weatherAnim) {
         postInvalidateOnAnimation();
       }
