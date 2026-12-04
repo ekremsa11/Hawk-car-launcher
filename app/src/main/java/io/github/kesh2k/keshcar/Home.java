@@ -644,7 +644,7 @@ public class Home extends Activity {
     carImg.setAlpha(1f);
     carImg.setScaleX(0.95f);
     carImg.setScaleY(0.95f);
-    carImg.setTranslationY(dp(15f));
+    carImg.setTranslationY(dp(28f));
     carImg.setElevation(dp(8));
     ColorMatrix crisp = new ColorMatrix(new float[]{
         1.06f, 0f, 0f, 0f, 4f,
@@ -655,7 +655,7 @@ public class Home extends Activity {
     carImg.setColorFilter(new ColorMatrixColorFilter(crisp));
     carImg.setOnLongClickListener(v -> { editCar(); return true; });
     FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-    cl.bottomMargin = dp(20);
+    cl.bottomMargin = dp(0);
     stage.addView(carImg, cl);
     col.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
     showCarInfo();
@@ -3526,21 +3526,25 @@ public class Home extends Activity {
       if (w == cachedW && h == cachedH && cachedAsphalt != null) return;
       cachedW = w;
       cachedH = h;
+
       cachedAsphalt = new android.graphics.LinearGradient(
           cx, topY, cx, botY,
           new int[]{0x7A0F172A, 0xD6111827, 0xF7070B14},
           new float[]{0f, 0.54f, 1f},
           android.graphics.Shader.TileMode.CLAMP);
+
       cachedSheen = new android.graphics.LinearGradient(
           cx - w * 0.22f, topY, cx + w * 0.22f, botY,
           new int[]{0x0038BDF8, 0x2B7DD3FC, 0x0038BDF8},
           new float[]{0f, 0.5f, 1f},
           android.graphics.Shader.TileMode.CLAMP);
+
       cachedFog = new android.graphics.LinearGradient(
           0f, 0f, 0f, h,
           new int[]{0x80CBD5E1, 0x5994A3B8, 0x8CE2E8F0},
           new float[]{0f, 0.5f, 1f},
           android.graphics.Shader.TileMode.CLAMP);
+
       cachedNightGlow = new android.graphics.LinearGradient(
           0f, 0f, 0f, h,
           new int[]{0x1438BDF8, 0x00000000, 0x1C38BDF8},
@@ -3557,6 +3561,7 @@ public class Home extends Activity {
       float botY = h * 0.84f;
       float topHalf = w * 0.14f;
       float botHalf = w * 0.42f;
+
       ensureShaders(w, h, cx, topY, botY);
 
       long now = SystemClock.uptimeMillis();
@@ -3569,7 +3574,8 @@ public class Home extends Activity {
 
       // Uzak ufuk silueti
       curbOuterWall.setStyle(Paint.Style.FILL);
-      curbOuterWall.setColor(0x302B4052);
+      curbOuterWall.setColor(0x55384F68);
+
       outerWallPath.reset();
       outerWallPath.moveTo(0f, topY + dp(22f));
       outerWallPath.lineTo(w * 0.08f, topY + dp(10f));
@@ -3591,6 +3597,7 @@ public class Home extends Activity {
 
       horizonGlow.setStrokeWidth(dp(5f));
       cv.drawLine(w * 0.16f, topY, w * 0.84f, topY, horizonGlow);
+
       horizonLine.setStrokeWidth(dp(1.4f));
       cv.drawLine(w * 0.16f, topY, w * 0.84f, topY, horizonLine);
 
@@ -3611,6 +3618,7 @@ public class Home extends Activity {
 
       // Koyu yeşil banket
       float span = botY - topY;
+
       curbOuterWall.setStyle(Paint.Style.FILL);
       curbOuterWall.setColor(0xFF172820);
 
@@ -3627,6 +3635,7 @@ public class Home extends Activity {
       // Mat gri beton bordür
       curbRiserFace.setStyle(Paint.Style.FILL);
       curbRiserFace.setColor(0xFF59636D);
+
       curbTopFace.setStyle(Paint.Style.FILL);
       curbTopFace.setColor(0xFFADB5BC);
 
@@ -3653,40 +3662,82 @@ public class Home extends Activity {
         cv.drawPath(outerWallPath, curbTopFace);
       }
 
-      // Metal bariyer ve reflektörlü dikmeler
+      // ===== PREMIUM METAL BARİYER + REFLEKTÖR SİSTEMİ =====
       curbContactShadow.setStyle(Paint.Style.STROKE);
       curbContactShadow.setStrokeCap(Paint.Cap.ROUND);
-      curbContactShadow.setColor(0xFF87939B);
 
       for (int side = -1; side <= 1; side += 2) {
         float railTopX = cx + side * (topHalf + w * 0.052f);
         float railBotX = cx + side * (botHalf + w * 0.105f);
 
-        curbContactShadow.setStrokeWidth(dp(1.7f));
-        cv.drawLine(railTopX, topY + dp(3f), railBotX, botY, curbContactShadow);
+        // Bariyerin zemine düşen koyu gölgesi
+        curbContactShadow.setColor(0xAA050B12);
+        curbContactShadow.setStrokeWidth(dp(5.2f));
+        cv.drawLine(railTopX + side * dp(2f), topY + dp(5f),
+            railBotX + side * dp(2f), botY + dp(4f), curbContactShadow);
 
-        curbContactShadow.setColor(0xFF52616B);
-        curbContactShadow.setStrokeWidth(dp(1.1f));
-        cv.drawLine(railTopX + side * dp(2f), topY + dp(7f),
-            railBotX + side * dp(5f), botY + dp(5f), curbContactShadow);
+        // Metal bariyer ana gövdesi
+        curbContactShadow.setColor(0xFF52616D);
+        curbContactShadow.setStrokeWidth(dp(3.8f));
+        cv.drawLine(railTopX, topY + dp(2f), railBotX, botY, curbContactShadow);
 
-        curbContactShadow.setColor(0xFF87939B);
+        // Üst kenardaki soğuk metal parıltısı
+        curbContactShadow.setColor(0xFFDCE5EC);
+        curbContactShadow.setStrokeWidth(dp(1.15f));
+        cv.drawLine(railTopX - side * dp(0.7f), topY + dp(1f),
+            railBotX - side * dp(0.7f), botY - dp(1f), curbContactShadow);
 
-        for (int i = 0; i < 5; i++) {
-          float t = (i + phase) / 5f;
+        // Alt ikinci destek şeridi
+        curbContactShadow.setColor(0xFF344451);
+        curbContactShadow.setStrokeWidth(dp(1.8f));
+        cv.drawLine(railTopX + side * dp(4f), topY + dp(13f),
+            railBotX + side * dp(8f), botY + dp(18f), curbContactShadow);
+
+        // Bariyer ayakları ve amber reflektörler
+        for (int i = 0; i < 6; i++) {
+          float t = (i + phase) / 6f;
           t -= (float) Math.floor(t);
+
           float p = roadPerspective(t);
           float y = topY + span * p;
           float roadHalf = topHalf + (botHalf - topHalf) * p;
           float postX = cx + side * (roadHalf + w * (0.052f + 0.053f * p));
-          float postH = dp(3f) + dp(8f) * p;
+          float postH = dp(4f) + dp(10f) * p;
+          float postW = dp(1.2f) + dp(0.9f) * p;
 
-          curbContactShadow.setStrokeWidth(dp(1.2f) + dp(0.7f) * p);
+          curbContactShadow.setColor(0x99030A12);
+          curbContactShadow.setStrokeWidth(postW + dp(1.4f));
+          cv.drawLine(postX + side * dp(1.5f), y - postH,
+              postX + side * dp(1.5f), y + postH * 0.35f, curbContactShadow);
+
+          curbContactShadow.setColor(0xFF9AA8B3);
+          curbContactShadow.setStrokeWidth(postW);
           cv.drawLine(postX, y - postH, postX, y + postH * 0.35f, curbContactShadow);
 
-          curbTopFace.setColor(0xFFE5E7EB);
-          cv.drawCircle(postX, y - postH * 0.55f,
-              dp(1f) + dp(1f) * p, curbTopFace);
+          curbTopFace.setColor(0x66F59E0B);
+          cv.drawCircle(postX - side * dp(0.4f), y - postH * 0.52f,
+              dp(3f) + dp(1.4f) * p, curbTopFace);
+
+          curbTopFace.setColor(0xFFFFE7B0);
+          cv.drawCircle(postX - side * dp(0.4f), y - postH * 0.52f,
+              dp(1.1f) + dp(0.8f) * p, curbTopFace);
+        }
+
+        // Banket üzerindeki küçük mavi-beyaz yol kedigözleri
+        for (int i = 0; i < 4; i++) {
+          float t = (i + 0.35f + phase) / 4f;
+          t -= (float) Math.floor(t);
+
+          float p = roadPerspective(t);
+          float y = topY + span * p;
+          float roadHalf = topHalf + (botHalf - topHalf) * p;
+          float studX = cx + side * (roadHalf + w * (0.024f + 0.024f * p));
+
+          curbTopFace.setColor(0x887DD3FC);
+          cv.drawCircle(studX, y, dp(2f) + dp(1.1f) * p, curbTopFace);
+
+          curbTopFace.setColor(0xFFE0F2FE);
+          cv.drawCircle(studX, y, dp(0.8f) + dp(0.5f) * p, curbTopFace);
         }
       }
 
@@ -3703,6 +3754,7 @@ public class Home extends Activity {
       for (int i = -1; i <= segs + 1; i++) {
         float t0 = (i + phase) / (float) segs;
         float t1 = (i + 0.62f + phase) / (float) segs;
+
         float ct0 = Math.max(0f, Math.min(1f, t0));
         float ct1 = Math.max(0f, Math.min(1f, t1));
         if (ct1 <= ct0) continue;
@@ -3713,7 +3765,8 @@ public class Home extends Activity {
         float y1 = topY + span * p1;
         int alpha = (int) Math.min(245f, 95f + p1 * 150f);
 
-        centerDash.setColor((alpha << 24) | (frostyRoad || weatherMode == FX_SNOW ? 0xBAE6FD : 0xF8FAFC));
+        centerDash.setColor((alpha << 24) |
+            (frostyRoad || weatherMode == FX_SNOW ? 0x00BAE6FD : 0x00F8FAFC));
         centerDash.setStrokeWidth(Math.max(dp(2.5f), dp(3.0f) + dp(4.5f) * p1));
         cv.drawLine(cx, y0, cx, y1, centerDash);
       }
@@ -3724,7 +3777,7 @@ public class Home extends Activity {
 
       cv.restore();
 
-      // Hız göstergesi - km/h korunur
+      // Hız göstergesi: km/h korunur
       String speedStr = horizonSpeedText();
       float textW = horizonSpeedPaint.measureText(speedStr);
       float pillW = Math.max(dp(116f), textW + dp(34f));
@@ -3735,6 +3788,7 @@ public class Home extends Activity {
 
       cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillBottom,
           dp(18f), dp(18f), horizonBadgeBg);
+
       cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillBottom,
           dp(18f), dp(18f), horizonBadgeBorder);
 
@@ -4670,7 +4724,7 @@ public class Home extends Activity {
 
   void syncNavVoiceToggleUi() {
     if (navVoiceToggleTv != null) {
-      navVoiceToggleTv.setText(isNavVoiceEnabled() ? "🔊 Ses Açık" : "🔇 Ses Kapalı");
+      navVoiceToggleTv.setText(isNavVoiceEnabled() ? "🔊 Sesli AÇIK" : "🔇 Sesli KAPALI");
       GradientDrawable bg = new GradientDrawable();
       bg.setColor(isNavVoiceEnabled() ? 0xFF0369A1 : 0xFF334155);
       bg.setCornerRadius(dp(14));
@@ -4688,26 +4742,26 @@ public class Home extends Activity {
   void ensureNavTts() {
     if (navTts != null) return;
     try {
-      navTts = new android.speech.tts.TextToSpeech(this, status -> {
+      navTts = new android.speech.tts.TextToSpeech(getApplicationContext(), status -> {
         if (status == android.speech.tts.TextToSpeech.SUCCESS && navTts != null) {
-          int r = navTts.setLanguage(new Locale("tr", "TR"));
-          if (r == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || r == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) {
-            navTts.setLanguage(Locale.getDefault());
-          }
-          navTts.setSpeechRate(1.02f);
-          navTtsReady = true;
+          try {
+            int res = navTts.setLanguage(new Locale("tr", "TR"));
+            navTtsReady = (res != android.speech.tts.TextToSpeech.LANG_MISSING_DATA && res != android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED);
+          } catch (Exception ignored) { navTtsReady = false; }
         }
       });
-    } catch (Exception ignored) {}
+    } catch (Exception ignored) { navTtsReady = false; }
   }
 
   static class NavStep {
     final GeoPoint loc;
     final String instruction;
-    final double distM;
+    final double distanceMeters;
     boolean announcedNear = false;
-    NavStep(GeoPoint loc, String instruction, double distM) {
-      this.loc = loc; this.instruction = instruction; this.distM = distM;
+    NavStep(GeoPoint loc, String instruction, double distanceMeters) {
+      this.loc = loc;
+      this.instruction = instruction;
+      this.distanceMeters = distanceMeters;
     }
   }
 }
