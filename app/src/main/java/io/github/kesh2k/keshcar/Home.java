@@ -33,11 +33,13 @@ import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.speech.RecognizerIntent;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -112,6 +114,7 @@ public class Home extends Activity {
   static final int PICK_CAR_ON = 43;
   static final int PICK_CAR_OFF = 44;
   static final int REQ_VOICE_SEARCH = 45;
+  static final int REQ_MIC_PERMISSION = 46;
   static final String CAR_ON_PHOTO = "car_on_photo";
   static final String CAR_OFF_PHOTO = "car_off_photo";
 
@@ -241,16 +244,30 @@ public class Home extends Activity {
     if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
       needed.add(android.Manifest.permission.ACCESS_COARSE_LOCATION);
     }
-    if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-      needed.add(android.Manifest.permission.RECORD_AUDIO);
-    }
     if (!needed.isEmpty()) {
       requestPermissions(needed.toArray(new String[0]), 1);
     }
   }
 
+  void openAppPermissionSettings() {
+    try {
+      Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+      i.setData(Uri.fromParts("package", getPackageName(), null));
+      startActivity(i);
+    } catch (Exception ignored) {}
+  }
+
   @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
     super.onRequestPermissionsResult(req, perms, res);
+    if (req == REQ_MIC_PERMISSION) {
+      if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+        launchSpeechRecognizerNow();
+      } else {
+        Toast.makeText(this, "Mikrofon izni verilmedi. İzin ayarları açılıyor...", Toast.LENGTH_LONG).show();
+        openAppPermissionSettings();
+      }
+      return;
+    }
     if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
       street.setText(R.string.searching_gps);
@@ -384,7 +401,7 @@ public class Home extends Activity {
     d.setPadding(0, dp(16), 0, dp(12));
     clock = text(26, TXT, "sans-serif-medium");
     clock.setGravity(Gravity.CENTER);
-    clock.setOnLongClickListener(v -> { if (!open("com.jancar.settings", null)) start(new Intent(android.provider.Settings.ACTION_SETTINGS)); return true; });
+    clock.setOnLongClickListener(v -> { if (!open("com.jancar.settings", null)) start(new Intent(Settings.ACTION_SETTINGS)); return true; });
     d.addView(clock);
     dockTemp = text(12, MUTED, "sans-serif-medium");
     dockTemp.setGravity(Gravity.CENTER);
@@ -858,7 +875,7 @@ public class Home extends Activity {
     catch (Exception e) { Toast.makeText(this, R.string.car_no_gallery, Toast.LENGTH_LONG).show(); }
   }
 
-  void importStreets(final android.net.Uri uri) {
+  void importStreets(final Uri uri) {
     new Thread(() -> {
       File tmp = new File(getFilesDir(), Streets.FILE + ".tmp");
       boolean ok = false;
@@ -885,11 +902,7 @@ public class Home extends Activity {
     }).start();
   }
 
-  void startVoiceSearchIntoInput() {
-    if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-      requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 10);
-      return;
-    }
+  void launchSpeechRecognizerNow() {
     Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
     intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
     intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR");
@@ -899,6 +912,14 @@ public class Home extends Activity {
     } catch (Exception e) {
       Toast.makeText(this, "Sesli arama bu cihazda kullanılamıyor", Toast.LENGTH_SHORT).show();
     }
+  }
+
+  void startVoiceSearchIntoInput() {
+    if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+      requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_MIC_PERMISSION);
+      return;
+    }
+    launchSpeechRecognizerNow();
   }
 
   @Override protected void onActivityResult(int req, int res, Intent data) {
@@ -925,7 +946,7 @@ public class Home extends Activity {
     if (req == PICK_CAR_ON || req == PICK_CAR_OFF) {
       final String targetName = (req == PICK_CAR_ON) ? CAR_ON_PHOTO : CAR_OFF_PHOTO;
       final String label = (req == PICK_CAR_ON) ? "car_on" : "car_off";
-      final android.net.Uri uri = data.getData();
+      final Uri uri = data.getData();
       new Thread(() -> {
         final boolean ok = saveNamedCarPhoto(uri, targetName);
         ui.post(() -> {
@@ -940,14 +961,14 @@ public class Home extends Activity {
       return;
     }
     if (req != PICK_PHOTO) return;
-    final android.net.Uri uri = data.getData();
+    final Uri uri = data.getData();
     new Thread(() -> {
       final boolean ok = saveCarPhoto(uri);
       ui.post(() -> { if (ok) loadCarImage(); else Toast.makeText(this, R.string.car_photo_error, Toast.LENGTH_LONG).show(); });
     }).start();
   }
 
-  boolean saveNamedCarPhoto(android.net.Uri uri, String targetName) {
+  boolean saveNamedCarPhoto(Uri uri, String targetName) {
     try {
       BitmapFactory.Options o = new BitmapFactory.Options();
       o.inJustDecodeBounds = true;
@@ -981,7 +1002,7 @@ public class Home extends Activity {
     } catch (Exception | OutOfMemoryError e) { return false; }
   }
 
-  boolean saveCarPhoto(android.net.Uri uri) {
+  boolean saveCarPhoto(Uri uri) {
     return saveNamedCarPhoto(uri, CAR_PHOTO);
   }
 
@@ -2642,8 +2663,8 @@ public class Home extends Activity {
     View w = statusTile(wifiBg, wifiIc, getString(R.string.wifi), 0);
     View b = statusTile(btBg, btIc, getString(R.string.bluetooth), 1);
     View t = statusTile(weatherBg, wIc, "--°", 2);
-    w.setOnClickListener(v -> { if (!start(new Intent("android.settings.panel.action.WIFI"))) start(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)); });
-    b.setOnClickListener(v -> { if (!open("com.jancar.bluetooth", "com.jancar.bluetooth.activity.MainActivity")) start(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); });
+    w.setOnClickListener(v -> { if (!start(new Intent("android.settings.panel.action.WIFI"))) start(new Intent(Settings.ACTION_WIFI_SETTINGS)); });
+    b.setOnClickListener(v -> { if (!open("com.jancar.bluetooth", "com.jancar.bluetooth.activity.MainActivity")) start(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); });
     t.setOnClickListener(v -> maybeWeather(true));
     wSub.setText(R.string.weather_searching);
   }
@@ -4676,122 +4697,108 @@ public class Home extends Activity {
     boolean enabled = isNavVoiceEnabled();
     navVoiceToggleTv.setText(enabled ? "🔊 Ses Açık" : "🔇 Ses Kapalı");
     GradientDrawable bg = new GradientDrawable();
-    bg.setColor(enabled ? 0xFF0369A1 : 0xFF334155);
+    bg.setColor(enabled ? 0xFF047857 : 0xFF334155);
     bg.setCornerRadius(dp(14));
     navVoiceToggleTv.setBackground(bg);
   }
 
-  void ensureNavTts() {
-    if (navTts != null) return;
-    try {
-      navTts = new android.speech.tts.TextToSpeech(getApplicationContext(), status -> {
-        if (status == android.speech.tts.TextToSpeech.SUCCESS && navTts != null) {
-          navTts.setLanguage(new Locale("tr", "TR"));
-          navTtsReady = true;
-        }
-      });
-    } catch (Exception ignored) {}
-  }
-
-  void speakNav(String text, boolean force) {
-    if (!isNavVoiceEnabled() || text == null || text.trim().isEmpty()) return;
-    ensureNavTts();
+  void speakNav(final String text, boolean urgent) {
+    if (text == null || text.trim().isEmpty() || !isNavVoiceEnabled()) return;
     long now = SystemClock.elapsedRealtime();
-    if (!force && text.equals(lastNavSpoken) && (now - lastNavVoiceMs) < 9000L) return;
-    if ((now - lastNavVoiceMs) < 2200L && !force) return;
+    if (!urgent && text.equals(lastNavSpoken) && now - lastNavVoiceMs < 12000L) return;
+    if (text.equals(lastNavSpoken) && now - lastNavVoiceMs < 3500L) return;
     lastNavSpoken = text;
     lastNavVoiceMs = now;
-    if (navTts != null && navTtsReady) {
-      try {
-        navTts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nav_" + now);
-      } catch (Exception ignored) {}
+    if (navTts == null) {
+      navTts = new android.speech.tts.TextToSpeech(getApplicationContext(), status -> {
+        if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+          navTtsReady = true;
+          try { navTts.setLanguage(new Locale("tr", "TR")); } catch (Exception ignored) {}
+          try { navTts.speak(text, urgent ? android.speech.tts.TextToSpeech.QUEUE_FLUSH : android.speech.tts.TextToSpeech.QUEUE_ADD, null, "nav_" + SystemClock.elapsedRealtime()); } catch (Exception ignored) {}
+        }
+      });
+      return;
     }
-  }
-
-  void refreshIcingAlertStatus() {
-    if (weatherTileCol == null) return;
-    boolean icy = false;
-    if (wVal != null && wVal.getText() != null) {
-      String txt = wVal.getText().toString();
-      java.util.regex.Matcher m = java.util.regex.Pattern.compile("(-?\\d+)\\s*°").matcher(txt);
-      if (m.find()) {
-        try {
-          int deg = Integer.parseInt(m.group(1));
-          if (deg <= 2) icy = true;
-        } catch (Exception ignored) {}
-      }
-    }
-    if (!icy && wSub != null && wSub.getText() != null) {
-      String s = wSub.getText().toString().toLowerCase(Locale.ROOT);
-      if (s.contains("kar") || s.contains("buz") || s.contains("don") || s.contains("snow") || s.contains("ice")) {
-        icy = true;
-      }
-    }
-
-    if (winterIconView == null) {
-      winterIconView = new TextView(this);
-      winterIconView.setText("❄️");
-      winterIconView.setTextSize(15);
-      winterIconView.setGravity(Gravity.CENTER);
-      winterIconView.setTextColor(0xFF7DD3FC);
-    }
-    if (weatherAlertView == null) {
-      weatherAlertView = new TextView(this);
-      weatherAlertView.setText("⚠️ Buzlanma Riski");
-      weatherAlertView.setTextSize(11);
-      weatherAlertView.setTypeface(weatherAlertView.getTypeface(), android.graphics.Typeface.BOLD);
-      weatherAlertView.setGravity(Gravity.CENTER);
-      weatherAlertView.setSingleLine(true);
-      weatherAlertView.setEllipsize(TextUtils.TruncateAt.END);
-      weatherAlertView.setTextColor(0xFFFEF08A);
-      weatherAlertView.setPadding(dp(8), dp(2), dp(8), dp(2));
-      GradientDrawable ab = new GradientDrawable();
-      ab.setColor(0xCC7F1D1D);
-      ab.setStroke(dp(1), 0xFFFACC15);
-      ab.setCornerRadius(dp(8));
-      weatherAlertView.setBackground(ab);
-    }
-
-    if (winterIconView.getParent() != weatherTileCol) {
-      if (winterIconView.getParent() instanceof ViewGroup) {
-        ((ViewGroup) winterIconView.getParent()).removeView(winterIconView);
-      }
-      LinearLayout.LayoutParams wilp = new LinearLayout.LayoutParams(-2, -2);
-      wilp.topMargin = dp(2);
-      weatherTileCol.addView(winterIconView, wilp);
-    }
-    if (weatherAlertView.getParent() != weatherTileCol) {
-      if (weatherAlertView.getParent() instanceof ViewGroup) {
-        ((ViewGroup) weatherAlertView.getParent()).removeView(weatherAlertView);
-      }
-      LinearLayout.LayoutParams walp = new LinearLayout.LayoutParams(-2, -2);
-      walp.topMargin = dp(3);
-      weatherTileCol.addView(weatherAlertView, walp);
-    }
-
-    winterIconView.setVisibility(icy ? View.VISIBLE : View.GONE);
-    weatherAlertView.setVisibility(icy ? View.VISIBLE : View.GONE);
+    if (!navTtsReady) return;
+    try { navTts.speak(text, urgent ? android.speech.tts.TextToSpeech.QUEUE_FLUSH : android.speech.tts.TextToSpeech.QUEUE_ADD, null, "nav_" + SystemClock.elapsedRealtime()); } catch (Exception ignored) {}
   }
 
   GeoPoint getBestGpsOrMapPoint() {
-    if (lastLoc != null && (Math.abs(lastLoc.getLatitude()) > 0.0001 || Math.abs(lastLoc.getLongitude()) > 0.0001)) {
-      return new GeoPoint(lastLoc.getLatitude(), lastLoc.getLongitude());
-    }
-    try {
-      if (lm != null && (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-          || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)) {
-        for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER}) {
-          Location l = lm.getLastKnownLocation(p);
-          if (l != null && (Math.abs(l.getLatitude()) > 0.0001 || Math.abs(l.getLongitude()) > 0.0001)) {
-            return new GeoPoint(l.getLatitude(), l.getLongitude());
-          }
-        }
-      }
-    } catch (Exception ignored) {}
-    if (map != null && map.getMapCenter() != null) {
-      double lat = map.getMapCenter().getLatitude(), lon = map.getMapCenter().getLongitude();
-      if (Math.abs(lat - 20.0) > 0.5 || Math.abs(lon) > 0.5) return new GeoPoint(lat, lon);
-    }
+    if (lastLoc != null) return new GeoPoint(lastLoc.getLatitude(), lastLoc.getLongitude());
+    if (map != null && map.getMapCenter() != null) return new GeoPoint(map.getMapCenter().getLatitude(), map.getMapCenter().getLongitude());
     return new GeoPoint(41.0082, 28.9784);
+  }
+
+  void ensureIcingAlertBanner() {
+    if (weatherAlertView != null) return;
+    ViewGroup host = (weatherTileCol != null && weatherTileCol.getParent() instanceof ViewGroup)
+        ? (ViewGroup) weatherTileCol.getParent() : null;
+    if (host == null) return;
+
+    LinearLayout row = new LinearLayout(this);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    row.setGravity(Gravity.CENTER);
+    row.setVisibility(View.GONE);
+
+    winterIconView = new TextView(this);
+    winterIconView.setText("❄");
+    winterIconView.setTextColor(0xFF7DD3FC);
+    winterIconView.setTextSize(15);
+    winterIconView.setTypeface(winterIconView.getTypeface(), android.graphics.Typeface.BOLD);
+    row.addView(winterIconView, new LinearLayout.LayoutParams(-2, -2));
+
+    weatherAlertView = new TextView(this);
+    weatherAlertView.setTextColor(0xFFE0F2FE);
+    weatherAlertView.setTextSize(13);
+    weatherAlertView.setTypeface(weatherAlertView.getTypeface(), android.graphics.Typeface.BOLD);
+    weatherAlertView.setGravity(Gravity.CENTER);
+    weatherAlertView.setSingleLine(true);
+    weatherAlertView.setEllipsize(TextUtils.TruncateAt.END);
+    LinearLayout.LayoutParams tvLp = new LinearLayout.LayoutParams(-2, -2);
+    tvLp.leftMargin = dp(4);
+    row.addView(weatherAlertView, tvLp);
+
+    row.setPadding(dp(10), dp(4), dp(10), dp(4));
+    GradientDrawable bg = new GradientDrawable();
+    bg.setColor(0xE60C4A6E);
+    bg.setCornerRadius(dp(10));
+    bg.setStroke(dp(1), 0x807DD3FC);
+    row.setBackground(bg);
+
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+    lp.topMargin = dp(4);
+    host.addView(row, lp);
+    weatherAlertView.setTag(row);
+  }
+
+  void refreshIcingAlertStatus() {
+    ensureIcingAlertBanner();
+    if (weatherAlertView == null) return;
+    View row = (View) weatherAlertView.getTag();
+    String cond = wSub != null && wSub.getText() != null ? wSub.getText().toString() : "";
+    String tempStr = wVal != null && wVal.getText() != null ? wVal.getText().toString() : "";
+    String cl = cond.toLowerCase(Locale.ROOT);
+    double parsedTemp = Double.NaN;
+    try {
+      String cleanNum = tempStr.replace("°", "").trim().split("\\s+")[0].replace(",", ".");
+      parsedTemp = Double.parseDouble(cleanNum);
+    } catch (Exception ignored) {}
+    boolean snowyOrIcy = cl.contains("kar") || cl.contains("snow") || cl.contains("buz") || cl.contains("don") || cl.contains("sis") || cl.contains("fog");
+    boolean freezingTemp = !Double.isNaN(parsedTemp) && parsedTemp <= 2.0;
+    boolean showAlert = snowyOrIcy || freezingTemp;
+    if (row != null) row.setVisibility(showAlert ? View.VISIBLE : View.GONE);
+    if (showAlert) {
+      String msg = !Double.isNaN(parsedTemp)
+          ? String.format(Locale.getDefault(), "Buzlanma riski (%.0f°)", parsedTemp)
+          : "Buzlanma riski";
+      weatherAlertView.setText(msg);
+      if (roadView != null) {
+        roadView.setFrostyRoad(true);
+        roadView.invalidate();
+      }
+    } else if (roadView != null && !testWeatherOverride) {
+      roadView.setFrostyRoad(false);
+      roadView.invalidate();
+    }
   }
 }
