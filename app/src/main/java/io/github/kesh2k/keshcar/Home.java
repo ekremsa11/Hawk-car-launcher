@@ -642,6 +642,9 @@ public class Home extends Activity {
     carImg.setAdjustViewBounds(true);
     carImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
     carImg.setAlpha(1f);
+    carImg.setScaleX(0.95f);
+    carImg.setScaleY(0.95f);
+    carImg.setTranslationY(dp(15f));
     carImg.setElevation(dp(8));
     ColorMatrix crisp = new ColorMatrix(new float[]{
         1.06f, 0f, 0f, 0f, 4f,
@@ -3564,6 +3567,28 @@ public class Home extends Activity {
       boolean drivingFast = effSpeed > 0.05f;
       boolean weatherAnim = weatherMode == FX_RAIN || weatherMode == FX_SNOW;
 
+      // Uzak ufuk silueti
+      curbOuterWall.setStyle(Paint.Style.FILL);
+      curbOuterWall.setColor(0x302B4052);
+      outerWallPath.reset();
+      outerWallPath.moveTo(0f, topY + dp(22f));
+      outerWallPath.lineTo(w * 0.08f, topY + dp(10f));
+      outerWallPath.lineTo(w * 0.15f, topY + dp(17f));
+      outerWallPath.lineTo(w * 0.23f, topY - dp(5f));
+      outerWallPath.lineTo(w * 0.31f, topY + dp(13f));
+      outerWallPath.lineTo(w * 0.39f, topY + dp(4f));
+      outerWallPath.lineTo(w * 0.48f, topY + dp(18f));
+      outerWallPath.lineTo(w * 0.57f, topY + dp(7f));
+      outerWallPath.lineTo(w * 0.66f, topY + dp(16f));
+      outerWallPath.lineTo(w * 0.76f, topY - dp(3f));
+      outerWallPath.lineTo(w * 0.85f, topY + dp(14f));
+      outerWallPath.lineTo(w * 0.93f, topY + dp(5f));
+      outerWallPath.lineTo(w, topY + dp(20f));
+      outerWallPath.lineTo(w, topY + dp(34f));
+      outerWallPath.lineTo(0f, topY + dp(34f));
+      outerWallPath.close();
+      cv.drawPath(outerWallPath, curbOuterWall);
+
       horizonGlow.setStrokeWidth(dp(5f));
       cv.drawLine(w * 0.16f, topY, w * 0.84f, topY, horizonGlow);
       horizonLine.setStrokeWidth(dp(1.4f));
@@ -3584,12 +3609,11 @@ public class Home extends Activity {
         cv.drawPath(roadPath, roadSheen);
       }
 
-      // ===== HAFİF VE GERÇEKÇİ YOL KENARI =====
-      float span = botY - topY;
-
       // Koyu yeşil banket
+      float span = botY - topY;
       curbOuterWall.setStyle(Paint.Style.FILL);
       curbOuterWall.setColor(0xFF172820);
+
       for (int side = -1; side <= 1; side += 2) {
         topFacePath.reset();
         topFacePath.moveTo(cx + side * topHalf, topY);
@@ -3605,6 +3629,7 @@ public class Home extends Activity {
       curbRiserFace.setColor(0xFF59636D);
       curbTopFace.setStyle(Paint.Style.FILL);
       curbTopFace.setColor(0xFFADB5BC);
+
       for (int side = -1; side <= 1; side += 2) {
         float innerTop = cx + side * topHalf;
         float innerBot = cx + side * botHalf;
@@ -3632,6 +3657,7 @@ public class Home extends Activity {
       curbContactShadow.setStyle(Paint.Style.STROKE);
       curbContactShadow.setStrokeCap(Paint.Cap.ROUND);
       curbContactShadow.setColor(0xFF87939B);
+
       for (int side = -1; side <= 1; side += 2) {
         float railTopX = cx + side * (topHalf + w * 0.052f);
         float railBotX = cx + side * (botHalf + w * 0.105f);
@@ -3664,36 +3690,8 @@ public class Home extends Activity {
         }
       }
 
-      // Seyrek ağaç siluetleri
-      curbRiserFace.setStyle(Paint.Style.STROKE);
-      curbRiserFace.setStrokeCap(Paint.Cap.ROUND);
-      curbRiserFace.setColor(0xFF34483B);
-      curbOuterWall.setStyle(Paint.Style.FILL);
-      curbTopFace.setStyle(Paint.Style.FILL);
+      // Ağaçlar kaldırıldı.
 
-      for (int side = -1; side <= 1; side += 2) {
-        for (int i = 0; i < 5; i++) {
-          float t = (i + phase * 0.72f) / 5f;
-          t -= (float) Math.floor(t);
-          float p = roadPerspective(t);
-          float y = topY + span * p;
-          float roadHalf = topHalf + (botHalf - topHalf) * p;
-
-          float treeX = cx + side * (roadHalf + w * (0.18f + 0.075f * p));
-          float treeH = dp(7f) + dp(27f) * p;
-          float crown = dp(3.5f) + dp(10f) * p;
-
-          curbRiserFace.setStrokeWidth(dp(1.4f) + dp(1.2f) * p);
-          cv.drawLine(treeX, y, treeX, y - treeH * 0.62f, curbRiserFace);
-
-          curbOuterWall.setColor((i % 2 == 0) ? 0xFF263D31 : 0xFF304638);
-          cv.drawCircle(treeX, y - treeH * 0.72f, crown, curbOuterWall);
-          cv.drawCircle(treeX - side * crown * 0.48f,
-              y - treeH * 0.58f, crown * 0.68f, curbOuterWall);
-        }
-      }
-
-      // Paint durumlarını sonraki çizimlere hazırla
       curbContactShadow.setStyle(Paint.Style.FILL);
       curbRiserFace.setStyle(Paint.Style.FILL);
       curbTopFace.setStyle(Paint.Style.FILL);
@@ -3726,7 +3724,7 @@ public class Home extends Activity {
 
       cv.restore();
 
-      // Hız göstergesi
+      // Hız göstergesi - km/h korunur
       String speedStr = horizonSpeedText();
       float textW = horizonSpeedPaint.measureText(speedStr);
       float pillW = Math.max(dp(116f), textW + dp(34f));
