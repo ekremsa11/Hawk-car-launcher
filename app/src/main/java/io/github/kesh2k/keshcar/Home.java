@@ -123,7 +123,7 @@ public class Home extends Activity {
   View mBar;
   TextView mPos, mDur;
   FrameLayout mBarBox;
-  LinearLayout dockApps, quick;
+  LinearLayout dockApps, quick, weatherTileCol;
   MapView map;
   Me me;
   RoadMotionView roadView;
@@ -234,12 +234,18 @@ public class Home extends Activity {
   void askLocation() {
     if (askedLocation) return;
     askedLocation = true;
-    if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
-        || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-      requestPermissions(new String[]{
-          android.Manifest.permission.ACCESS_FINE_LOCATION,
-          android.Manifest.permission.ACCESS_COARSE_LOCATION
-      }, 1);
+    List<String> needed = new ArrayList<>();
+    if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+      needed.add(android.Manifest.permission.ACCESS_FINE_LOCATION);
+    }
+    if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+      needed.add(android.Manifest.permission.ACCESS_COARSE_LOCATION);
+    }
+    if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+      needed.add(android.Manifest.permission.RECORD_AUDIO);
+    }
+    if (!needed.isEmpty()) {
+      requestPermissions(needed.toArray(new String[0]), 1);
     }
   }
 
@@ -300,7 +306,7 @@ public class Home extends Activity {
     quick = glassBg(dp(26));
     quick.setOrientation(LinearLayout.HORIZONTAL);
     quick.setGravity(Gravity.CENTER);
-    right.addView(quick, new LinearLayout.LayoutParams(-1, dp(170)));
+    right.addView(quick, new LinearLayout.LayoutParams(-1, dp(184)));
     buildStatus();
     enlargeWifiBluetoothIcons(quick);
     LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, 0, 1);
@@ -341,7 +347,7 @@ public class Home extends Activity {
     pw = Math.max(pw, dp(220));
     int innerH = h - dp(28);
     boolean shortScreen = innerH < dp(560);
-    int quickH = shortScreen ? dp(124) : dp(170);
+    int quickH = shortScreen ? dp(142) : dp(184);
     int mediaH = innerH - quickH - dp(14);
     boolean compact = mediaH < dp(330);
     mApp.setVisibility(compact ? View.GONE : View.VISIBLE);
@@ -2655,25 +2661,30 @@ public class Home extends Activity {
     LinearLayout q = new LinearLayout(this);
     q.setOrientation(LinearLayout.VERTICAL);
     q.setGravity(Gravity.CENTER);
-    q.setPadding(dp(6), 0, dp(6), 0);
+    q.setPadding(dp(4), dp(2), dp(4), dp(2));
+    if (idx == 2) weatherTileCol = q;
+
     ImageView iv = new ImageView(this);
     iv.setBackground(bg);
     iv.setImageDrawable(icon);
-    iv.setPadding(dp(15), dp(15), dp(15), dp(15));
+    iv.setPadding(dp(14), dp(14), dp(14), dp(14));
     iv.setElevation(dp(6));
-    q.addView(iv, new LinearLayout.LayoutParams(dp(68), dp(68)));
-    TextView v = text(16, TXT, "sans-serif-medium");
+    q.addView(iv, new LinearLayout.LayoutParams(dp(64), dp(64)));
+
+    TextView v = text(15, TXT, "sans-serif-medium");
     v.setText(title);
     v.setSingleLine(true);
     v.setEllipsize(TextUtils.TruncateAt.END);
     v.setGravity(Gravity.CENTER);
-    v.setPadding(0, dp(10), 0, 0);
+    v.setPadding(0, dp(6), 0, 0);
     q.addView(v, new LinearLayout.LayoutParams(-1, -2));
-    TextView sub = text(13, MUTED, "sans-serif");
+
+    TextView sub = text(12, MUTED, "sans-serif");
     sub.setSingleLine(true);
     sub.setEllipsize(TextUtils.TruncateAt.END);
     sub.setGravity(Gravity.CENTER);
     q.addView(sub, new LinearLayout.LayoutParams(-1, -2));
+
     if (idx == 0) { wifiVal = v; wifiSub = sub; } else if (idx == 1) { btVal = v; btSub = sub; } else { wVal = v; wSub = sub; }
     press(q);
     quick.addView(q, new LinearLayout.LayoutParams(0, -1, 1));
@@ -3591,7 +3602,7 @@ public class Home extends Activity {
       if (w <= 0 || h <= 0) return;
 
       float cx = w * 0.5f;
-      float topY = h * 0.26f;
+      float topY = h * 0.36f;
       float botY = h * 0.94f;
       float topHalf = w * 0.135f;
       float botHalf = w * 0.485f;
@@ -4675,96 +4686,112 @@ public class Home extends Activity {
     try {
       navTts = new android.speech.tts.TextToSpeech(getApplicationContext(), status -> {
         if (status == android.speech.tts.TextToSpeech.SUCCESS && navTts != null) {
-          int res = navTts.setLanguage(new Locale("tr", "TR"));
-          if (res == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || res == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) {
-            navTts.setLanguage(Locale.getDefault());
-          }
-          navTts.setSpeechRate(1.02f);
+          navTts.setLanguage(new Locale("tr", "TR"));
           navTtsReady = true;
-          if (!lastNavSpoken.isEmpty()) {
-            String pending = lastNavSpoken;
-            lastNavSpoken = "";
-            speakNav(pending, true);
-          }
         }
       });
     } catch (Exception ignored) {}
   }
 
-  void speakNav(String textToSpeak, boolean force) {
-    if (!isNavVoiceEnabled()) return;
-    if (textToSpeak == null || textToSpeak.trim().isEmpty()) return;
-    String clean = textToSpeak.replaceAll("[⬆⬅➡🔄↩🏁]", "").trim();
-    long now = SystemClock.elapsedRealtime();
-    if (!force && clean.equals(lastNavSpoken) && (now - lastNavVoiceMs) < 9000L) return;
-    lastNavSpoken = clean;
-    lastNavVoiceMs = now;
+  void speakNav(String text, boolean force) {
+    if (!isNavVoiceEnabled() || text == null || text.trim().isEmpty()) return;
     ensureNavTts();
+    long now = SystemClock.elapsedRealtime();
+    if (!force && text.equals(lastNavSpoken) && (now - lastNavVoiceMs) < 9000L) return;
+    if ((now - lastNavVoiceMs) < 2200L && !force) return;
+    lastNavSpoken = text;
+    lastNavVoiceMs = now;
     if (navTts != null && navTtsReady) {
       try {
-        navTts.speak(clean, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nav_" + now);
+        navTts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nav_" + now);
       } catch (Exception ignored) {}
     }
   }
 
-  GeoPoint getBestGpsOrMapPoint() {
-    if (lastLoc != null) return new GeoPoint(lastLoc.getLatitude(), lastLoc.getLongitude());
-    try {
-      LocationManager lMgr = (LocationManager) getSystemService(LOCATION_SERVICE);
-      if (lMgr != null) {
-        Location l = lMgr.getLastKnownLocation(LocationManager.GPS_PROVIDER);
-        if (l == null) l = lMgr.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
-        if (l != null) return new GeoPoint(l.getLatitude(), l.getLongitude());
-      }
-    } catch (Exception ignored) {}
-    if (map != null && map.getMapCenter() != null) {
-      return new GeoPoint(map.getMapCenter().getLatitude(), map.getMapCenter().getLongitude());
-    }
-    return new GeoPoint(41.0082, 28.9784);
-  }
-
   void refreshIcingAlertStatus() {
-    if (quick == null) return;
-    boolean risky = false;
-    String subLow = (wSub != null && wSub.getText() != null) ? wSub.getText().toString().toLowerCase(Locale.ROOT) : "";
-    if (subLow.contains("kar") || subLow.contains("buz") || subLow.contains("don") || subLow.contains("sis") || subLow.contains("snow") || subLow.contains("ice")) {
-      risky = true;
-    }
-    if (!risky && wVal != null && wVal.getText() != null) {
-      java.util.regex.Matcher m = java.util.regex.Pattern.compile("(-?\\d+)\\s*°").matcher(wVal.getText().toString());
+    if (weatherTileCol == null) return;
+    boolean icy = false;
+    if (wVal != null && wVal.getText() != null) {
+      String txt = wVal.getText().toString();
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile("(-?\\d+)\\s*°").matcher(txt);
       if (m.find()) {
         try {
-          if (Integer.parseInt(m.group(1)) <= 2) risky = true;
+          int deg = Integer.parseInt(m.group(1));
+          if (deg <= 2) icy = true;
         } catch (Exception ignored) {}
       }
     }
+    if (!icy && wSub != null && wSub.getText() != null) {
+      String s = wSub.getText().toString().toLowerCase(Locale.ROOT);
+      if (s.contains("kar") || s.contains("buz") || s.contains("don") || s.contains("snow") || s.contains("ice")) {
+        icy = true;
+      }
+    }
+
     if (winterIconView == null) {
       winterIconView = new TextView(this);
       winterIconView.setText("❄️");
-      winterIconView.setTextSize(17);
+      winterIconView.setTextSize(15);
       winterIconView.setGravity(Gravity.CENTER);
-      winterIconView.setPadding(dp(8), dp(2), dp(8), dp(2));
-      winterIconView.setVisibility(View.GONE);
-      quick.addView(winterIconView);
+      winterIconView.setTextColor(0xFF7DD3FC);
     }
     if (weatherAlertView == null) {
       weatherAlertView = new TextView(this);
       weatherAlertView.setText("⚠️ Buzlanma Riski");
-      weatherAlertView.setTextColor(0xFFFDE047);
-      weatherAlertView.setTextSize(12);
+      weatherAlertView.setTextSize(11);
       weatherAlertView.setTypeface(weatherAlertView.getTypeface(), android.graphics.Typeface.BOLD);
       weatherAlertView.setGravity(Gravity.CENTER);
-      weatherAlertView.setPadding(dp(10), dp(3), dp(10), dp(3));
-      GradientDrawable bg = new GradientDrawable();
-      bg.setColor(0x88451A03);
-      bg.setStroke(dp(1), 0xFFFACC15);
-      bg.setCornerRadius(dp(10));
-      weatherAlertView.setBackground(bg);
-      weatherAlertView.setVisibility(View.GONE);
-      quick.addView(weatherAlertView);
+      weatherAlertView.setSingleLine(true);
+      weatherAlertView.setEllipsize(TextUtils.TruncateAt.END);
+      weatherAlertView.setTextColor(0xFFFEF08A);
+      weatherAlertView.setPadding(dp(8), dp(2), dp(8), dp(2));
+      GradientDrawable ab = new GradientDrawable();
+      ab.setColor(0xCC7F1D1D);
+      ab.setStroke(dp(1), 0xFFFACC15);
+      ab.setCornerRadius(dp(8));
+      weatherAlertView.setBackground(ab);
     }
-    int vis = risky ? View.VISIBLE : View.GONE;
-    winterIconView.setVisibility(vis);
-    weatherAlertView.setVisibility(vis);
+
+    if (winterIconView.getParent() != weatherTileCol) {
+      if (winterIconView.getParent() instanceof ViewGroup) {
+        ((ViewGroup) winterIconView.getParent()).removeView(winterIconView);
+      }
+      LinearLayout.LayoutParams wilp = new LinearLayout.LayoutParams(-2, -2);
+      wilp.topMargin = dp(2);
+      weatherTileCol.addView(winterIconView, wilp);
+    }
+    if (weatherAlertView.getParent() != weatherTileCol) {
+      if (weatherAlertView.getParent() instanceof ViewGroup) {
+        ((ViewGroup) weatherAlertView.getParent()).removeView(weatherAlertView);
+      }
+      LinearLayout.LayoutParams walp = new LinearLayout.LayoutParams(-2, -2);
+      walp.topMargin = dp(3);
+      weatherTileCol.addView(weatherAlertView, walp);
+    }
+
+    winterIconView.setVisibility(icy ? View.VISIBLE : View.GONE);
+    weatherAlertView.setVisibility(icy ? View.VISIBLE : View.GONE);
+  }
+
+  GeoPoint getBestGpsOrMapPoint() {
+    if (lastLoc != null && (Math.abs(lastLoc.getLatitude()) > 0.0001 || Math.abs(lastLoc.getLongitude()) > 0.0001)) {
+      return new GeoPoint(lastLoc.getLatitude(), lastLoc.getLongitude());
+    }
+    try {
+      if (lm != null && (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+          || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)) {
+        for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER}) {
+          Location l = lm.getLastKnownLocation(p);
+          if (l != null && (Math.abs(l.getLatitude()) > 0.0001 || Math.abs(l.getLongitude()) > 0.0001)) {
+            return new GeoPoint(l.getLatitude(), l.getLongitude());
+          }
+        }
+      }
+    } catch (Exception ignored) {}
+    if (map != null && map.getMapCenter() != null) {
+      double lat = map.getMapCenter().getLatitude(), lon = map.getMapCenter().getLongitude();
+      if (Math.abs(lat - 20.0) > 0.5 || Math.abs(lon) > 0.5) return new GeoPoint(lat, lon);
+    }
+    return new GeoPoint(41.0082, 28.9784);
   }
 }
