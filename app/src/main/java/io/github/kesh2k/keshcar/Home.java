@@ -231,65 +231,15 @@ public class Home extends Activity {
 
   boolean askedLocation;
 
-  List<String> collectNeededRuntimePermissions() {
-    List<String> req = new ArrayList<>();
-    try {
-      android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(
-          getPackageName(), PackageManager.GET_PERMISSIONS);
-      if (pi.requestedPermissions != null) {
-        for (String perm : pi.requestedPermissions) {
-          if (android.Manifest.permission.ACCESS_BACKGROUND_LOCATION.equals(perm)) continue;
-          if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
-            req.add(perm);
-          }
-        }
-      }
-    } catch (Exception ignored) {}
-
-    String[] fallback = new String[]{
-        android.Manifest.permission.ACCESS_FINE_LOCATION,
-        android.Manifest.permission.ACCESS_COARSE_LOCATION,
-        android.Manifest.permission.RECORD_AUDIO,
-        android.Manifest.permission.READ_EXTERNAL_STORAGE,
-        android.Manifest.permission.WRITE_EXTERNAL_STORAGE
-    };
-    for (String f : fallback) {
-      if (!req.contains(f) && checkSelfPermission(f) != PackageManager.PERMISSION_GRANTED) {
-        req.add(f);
-      }
-    }
-    if (Build.VERSION.SDK_INT >= 33) {
-      String[] t33 = new String[]{
-          android.Manifest.permission.READ_MEDIA_IMAGES,
-          android.Manifest.permission.READ_MEDIA_AUDIO,
-          android.Manifest.permission.POST_NOTIFICATIONS
-      };
-      for (String p : t33) {
-        if (!req.contains(p) && checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) {
-          req.add(p);
-        }
-      }
-    }
-    if (Build.VERSION.SDK_INT >= 31) {
-      String[] s31 = new String[]{
-          android.Manifest.permission.BLUETOOTH_CONNECT,
-          android.Manifest.permission.BLUETOOTH_SCAN
-      };
-      for (String p : s31) {
-        if (!req.contains(p) && checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) {
-          req.add(p);
-        }
-      }
-    }
-    return req;
-  }
-
   void askLocation() {
     if (askedLocation) return;
     askedLocation = true;
-    List<String> needed = collectNeededRuntimePermissions();
-    if (!needed.isEmpty()) {
-      requestPermissions(needed.toArray(new String[0]), 1);
+    if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+        || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+      requestPermissions(new String[]{
+          android.Manifest.permission.ACCESS_FINE_LOCATION,
+          android.Manifest.permission.ACCESS_COARSE_LOCATION
+      }, 1);
     }
   }
 
@@ -300,12 +250,6 @@ public class Home extends Activity {
       street.setText(R.string.searching_gps);
       streetLabel.setText(gpsLabel());
       startGps();
-    }
-    if (Build.VERSION.SDK_INT >= 29
-        && checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-      try {
-        requestPermissions(new String[]{android.Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 2);
-      } catch (Exception ignored) {}
     }
     updateStatus();
     showMedia();
@@ -692,7 +636,6 @@ public class Home extends Activity {
     stage.setClipChildren(false);
     stage.setClipToPadding(false);
 
-    // Lastiklerin tam altına yayılan yumuşak ve doğal asfalt temas gölgesi (çukur gibi görünmez)
     View floor = new View(this) {
       final Paint sh = new Paint(Paint.ANTI_ALIAS_FLAG);
       @Override protected void onDraw(Canvas cv) {
@@ -2367,7 +2310,7 @@ public class Home extends Activity {
     return new ColorMatrixColorFilter(inv);
   }
 
-  // ---------- GPS ----------
+  // ---------- GPS (sade akış) ----------
 
   final LocationListener gps = new LocationListener() {
     @Override public void onLocationChanged(Location l) { onLocation(l); }
@@ -2442,30 +2385,15 @@ public class Home extends Activity {
     float dist = prevLoc == null ? 0 : prevLoc.distanceTo(l);
     float secs = prevLoc == null ? 0 : (l.getTime() - prevLoc.getTime()) / 1000f;
     float mps = l.hasSpeed() ? l.getSpeed() : (secs > 0 ? dist / secs : 0);
-    if (mps < 0.35f && dist >= 2f && secs > 0.2f && secs < 20f) {
-      mps = dist / secs;
-    }
     int kmh = Math.round(mps * 3.6f);
     if (!simMotionActive) {
       lastMps = mps;
       showSpeed();
       if (roadView != null) roadView.setSpeedMps(mps);
     }
-    if (carImg != null) {
-      float activeMps = simMotionActive ? simSpeedMps : mps;
-      File stateFile = new File(getFilesDir(), activeMps >= 0.65f ? CAR_ON_PHOTO : CAR_OFF_PHOTO);
-      if (!stateFile.isFile()) {
-        File photo = new File(getFilesDir(), CAR_PHOTO);
-        if (!photo.isFile()) {
-          carImg.setImageResource(activeMps >= 0.65f ? R.drawable.car_on : R.drawable.car_off);
-        }
-      } else {
-        loadCarImage();
-      }
-    }
     if (l.hasBearing() && mps > 1.0f) { heading = l.getBearing(); headingOk = true; }
     else if (prevLoc != null && dist >= 5) { heading = (prevLoc.bearingTo(l) + 360) % 360; headingOk = true; }
-    if (prevLoc != null && dist >= 2f && (kmh >= 1 || dist >= 3f) && (!l.hasAccuracy() || l.getAccuracy() < 45)) {
+    if (prevLoc != null && dist >= 2f && kmh >= 1 && (!l.hasAccuracy() || l.getAccuracy() < 50)) {
       addTrip(dist, secs, kmh);
     }
     if (prevLoc == null || dist >= 2f) prevLoc = l;
@@ -3677,7 +3605,6 @@ public class Home extends Activity {
       boolean drivingFast = effSpeed > 0.05f;
       boolean weatherAnim = weatherMode == FX_RAIN || weatherMode == FX_SNOW;
 
-      // Kısa ve odaklanmış ufuk çizgisi (geniş yol hissi için yanlara taşmaz)
       horizonGlow.setStrokeWidth(dp(4.5f));
       cv.drawLine(w * 0.24f, topY, w * 0.76f, topY, horizonGlow);
       horizonLine.setStrokeWidth(dp(1.4f));
@@ -3751,26 +3678,14 @@ public class Home extends Activity {
           float outBaseX0 = inBaseX0 + side * (topBlockW0 * 0.94f);
           float outBaseX1 = inBaseX1 + side * (topBlockW1 * 0.94f);
 
-          // Tema uyumlu premium palet: süt/buz mavisi (#BAE6FD / #7DD3FC) ve derin koyu mavi (#1E3A8A / #172554)
           int idxMod = Math.floorMod(i, 2);
           boolean isMilkBlueStone = (idxMod == 0);
           int alpha = Math.min(252, (int) (195f + p1 * 57f));
 
-          int topRgb;
-          int riserRgb;
-          int outerRgb;
-          int edgeRgb;
-          if (isMilkBlueStone) {
-            topRgb = 0xBAE6FD;
-            riserRgb = 0x38BDF8;
-            outerRgb = 0x0F172A;
-            edgeRgb = 0xE0F2FE;
-          } else {
-            topRgb = 0x1E3A8A;
-            riserRgb = 0x172554;
-            outerRgb = 0x060B19;
-            edgeRgb = 0x60A5FA;
-          }
+          int topRgb = isMilkBlueStone ? 0xBAE6FD : 0x1E3A8A;
+          int riserRgb = isMilkBlueStone ? 0x38BDF8 : 0x172554;
+          int outerRgb = isMilkBlueStone ? 0x0F172A : 0x060B19;
+          int edgeRgb = isMilkBlueStone ? 0xE0F2FE : 0x60A5FA;
 
           curbOuterWall.setColor((alpha << 24) | outerRgb);
           outerWallPath.reset();
@@ -4048,7 +3963,6 @@ public class Home extends Activity {
     testWeatherOverride = false;
     lightUiHandler.removeCallbacks(simMotionRunnable);
     lastMps = 0f;
-    smoothedSpeedMps = 0f;
     if (roadView != null) {
       roadView.setSpeedMps(0f);
       roadView.setWeatherMode(RoadMotionView.FX_NONE);
@@ -4665,7 +4579,6 @@ public class Home extends Activity {
 
   final Handler lightUiHandler = new Handler(Looper.getMainLooper());
   static final float MAX_SANE_SPEED_MPS = 61.1f;
-  float smoothedSpeedMps = 0f;
   boolean simMotionActive = false;
   float simSpeedMps = 0f;
   boolean testWeatherOverride = false;
@@ -4778,81 +4691,80 @@ public class Home extends Activity {
     } catch (Exception ignored) {}
   }
 
-  void speakNav(String text, boolean force) {
-    if (text == null || text.trim().isEmpty()) return;
+  void speakNav(String textToSpeak, boolean force) {
     if (!isNavVoiceEnabled()) return;
-    String clean = text.trim();
+    if (textToSpeak == null || textToSpeak.trim().isEmpty()) return;
+    String clean = textToSpeak.replaceAll("[⬆⬅➡🔄↩🏁]", "").trim();
     long now = SystemClock.elapsedRealtime();
-    if (!force && clean.equals(lastNavSpoken) && now - lastNavVoiceMs < 12000L) return;
-    if (force && clean.equals(lastNavSpoken) && now - lastNavVoiceMs < 3500L) return;
+    if (!force && clean.equals(lastNavSpoken) && (now - lastNavVoiceMs) < 9000L) return;
     lastNavSpoken = clean;
     lastNavVoiceMs = now;
     ensureNavTts();
     if (navTts != null && navTtsReady) {
       try {
-        if (Build.VERSION.SDK_INT >= 21) navTts.speak(clean, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nav_" + now);
-        else {
-          java.util.HashMap<String, String> p = new java.util.HashMap<>();
-          p.put(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "nav_" + now);
-          navTts.speak(clean, android.speech.tts.TextToSpeech.QUEUE_FLUSH, p);
-        }
+        navTts.speak(clean, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nav_" + now);
       } catch (Exception ignored) {}
     }
   }
 
   GeoPoint getBestGpsOrMapPoint() {
     if (lastLoc != null) return new GeoPoint(lastLoc.getLatitude(), lastLoc.getLongitude());
-    if (map != null && map.getMapCenter() != null) {
-      org.osmdroid.api.IGeoPoint c = map.getMapCenter();
-      if (Math.abs(c.getLatitude()) > 0.01 || Math.abs(c.getLongitude()) > 0.01) {
-        return new GeoPoint(c.getLatitude(), c.getLongitude());
+    try {
+      LocationManager lMgr = (LocationManager) getSystemService(LOCATION_SERVICE);
+      if (lMgr != null) {
+        Location l = lMgr.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+        if (l == null) l = lMgr.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+        if (l != null) return new GeoPoint(l.getLatitude(), l.getLongitude());
       }
+    } catch (Exception ignored) {}
+    if (map != null && map.getMapCenter() != null) {
+      return new GeoPoint(map.getMapCenter().getLatitude(), map.getMapCenter().getLongitude());
     }
     return new GeoPoint(41.0082, 28.9784);
   }
 
-  boolean isRoadIcyNow() {
-    if (roadView != null && roadView.frostyRoad) return true;
-    String cond = (wSub != null && wSub.getText() != null) ? wSub.getText().toString().toLowerCase(Locale.ROOT) : "";
-    if (cond.contains("kar") || cond.contains("buz") || cond.contains("don") || cond.contains("snow") || cond.contains("ice")) return true;
-    String tempStr = (wVal != null && wVal.getText() != null) ? wVal.getText().toString() : "";
-    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(-?\\d+)").matcher(tempStr);
-    if (m.find()) {
-      try {
-        int deg = Integer.parseInt(m.group(1));
-        if (deg <= 1) return true;
-      } catch (Exception ignored) {}
-    }
-    return false;
-  }
-
-  void ensureIcingAlertView() {
-    if (weatherAlertView != null || wSub == null || !(wSub.getParent() instanceof ViewGroup)) return;
-    ViewGroup p = (ViewGroup) wSub.getParent();
-    weatherAlertView = new TextView(this);
-    weatherAlertView.setText("⚠ Buzlanma Riski");
-    weatherAlertView.setTextColor(0xFFFDE047);
-    weatherAlertView.setTextSize(12);
-    weatherAlertView.setTypeface(weatherAlertView.getTypeface(), android.graphics.Typeface.BOLD);
-    weatherAlertView.setGravity(Gravity.CENTER);
-    weatherAlertView.setPadding(dp(8), dp(2), dp(8), dp(2));
-    GradientDrawable bg = new GradientDrawable();
-    bg.setColor(0x667F1D1D);
-    bg.setCornerRadius(dp(8));
-    bg.setStroke(dp(1), 0xFFFACC15);
-    weatherAlertView.setBackground(bg);
-    weatherAlertView.setVisibility(View.GONE);
-    p.addView(weatherAlertView);
-  }
-
   void refreshIcingAlertStatus() {
-    boolean icy = isRoadIcyNow();
-    if (icy) ensureIcingAlertView();
-    if (weatherAlertView != null) {
-      weatherAlertView.setVisibility(icy ? View.VISIBLE : View.GONE);
+    if (quick == null) return;
+    boolean risky = false;
+    String subLow = (wSub != null && wSub.getText() != null) ? wSub.getText().toString().toLowerCase(Locale.ROOT) : "";
+    if (subLow.contains("kar") || subLow.contains("buz") || subLow.contains("don") || subLow.contains("sis") || subLow.contains("snow") || subLow.contains("ice")) {
+      risky = true;
     }
-    if (winterIconView != null) {
-      winterIconView.setVisibility(icy ? View.VISIBLE : View.GONE);
+    if (!risky && wVal != null && wVal.getText() != null) {
+      java.util.regex.Matcher m = java.util.regex.Pattern.compile("(-?\\d+)\\s*°").matcher(wVal.getText().toString());
+      if (m.find()) {
+        try {
+          if (Integer.parseInt(m.group(1)) <= 2) risky = true;
+        } catch (Exception ignored) {}
+      }
     }
+    if (winterIconView == null) {
+      winterIconView = new TextView(this);
+      winterIconView.setText("❄️");
+      winterIconView.setTextSize(17);
+      winterIconView.setGravity(Gravity.CENTER);
+      winterIconView.setPadding(dp(8), dp(2), dp(8), dp(2));
+      winterIconView.setVisibility(View.GONE);
+      quick.addView(winterIconView);
+    }
+    if (weatherAlertView == null) {
+      weatherAlertView = new TextView(this);
+      weatherAlertView.setText("⚠️ Buzlanma Riski");
+      weatherAlertView.setTextColor(0xFFFDE047);
+      weatherAlertView.setTextSize(12);
+      weatherAlertView.setTypeface(weatherAlertView.getTypeface(), android.graphics.Typeface.BOLD);
+      weatherAlertView.setGravity(Gravity.CENTER);
+      weatherAlertView.setPadding(dp(10), dp(3), dp(10), dp(3));
+      GradientDrawable bg = new GradientDrawable();
+      bg.setColor(0x88451A03);
+      bg.setStroke(dp(1), 0xFFFACC15);
+      bg.setCornerRadius(dp(10));
+      weatherAlertView.setBackground(bg);
+      weatherAlertView.setVisibility(View.GONE);
+      quick.addView(weatherAlertView);
+    }
+    int vis = risky ? View.VISIBLE : View.GONE;
+    winterIconView.setVisibility(vis);
+    weatherAlertView.setVisibility(vis);
   }
 }
