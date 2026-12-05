@@ -1,4 +1,4 @@
-package io.github.kesh2k.keshcar;
+Package io.github.kesh2k.keshcar;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -1535,8 +1535,7 @@ public class Home extends Activity {
           if (launchIntent(c[0], c[1]) != null) { out[i] = new String[]{pmLabel(c[0]), c[0], c[1]}; break; }
       return favsCache = out;
     }
-    String[] lines = raw.split("
-", -1);
+    String[] lines = raw.split("\n", -1);
     for (int i = 0; i < SLOTS && i < lines.length; i++) {
       String[] f = lines[i].split("\|", -1);
       if (f.length == 3 && !f[1].isEmpty()) out[i] = new String[]{f[0], f[1], f[2].isEmpty() ? null : f[2]};
@@ -1549,8 +1548,7 @@ public class Home extends Activity {
     favs[slot] = fav;
     StringBuilder sb = new StringBuilder();
     for (int i = 0; i < SLOTS; i++) {
-      if (i > 0) sb.append('
-');
+      if (i > 0) sb.append('\n');
       String[] f = favs[i];
       if (f != null) sb.append(f[0].replace("|", " ")).append('|').append(f[1]).append('|').append(f[2] == null ? "" : f[2]);
     }
@@ -2707,7 +2705,7 @@ public class Home extends Activity {
         android.net.wifi.WifiInfo wi = wm.getConnectionInfo();
         if (wi != null && wi.getNetworkId() != -1) {
           ssid = wi.getSSID();
-          if (ssid != null) ssid = ssid.replace(""", "");
+          if (ssid != null) ssid = ssid.replace("\"", "");
           if (ssid == null || ssid.contains("unknown ssid")) ssid = getString(R.string.wifi_connected);
         }
       } catch (Exception ignored) {}
@@ -4466,7 +4464,7 @@ public class Home extends Activity {
     final AlertDialog[] dlgRef = new AlertDialog[1];
 
     TextView info = new TextView(this);
-    info.setText(""" + query + "" icin " + items.size() + " sonuc bulundu. Gitmek istedigin yeri sec:");
+    info.setText("\"" + query + "\" icin " + items.size() + " sonuc bulundu. Gitmek istedigin yeri sec:");
     info.setTextColor(0xFFCBD5E1);
     info.setTextSize(15);
     box.addView(info);
@@ -4736,11 +4734,12 @@ public class Home extends Activity {
           try {
             int res = navTts.setLanguage(new Locale("tr", "TR"));
             navTtsReady = (res != android.speech.tts.TextToSpeech.LANG_MISSING_DATA && res != android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED);
-            if (!navTtsReady) navTtsReady = (navTts.setLanguage(Locale.getDefault()) >= 0);
+            if (!navTtsReady) navTts.setLanguage(Locale.getDefault());
+            navTtsReady = true;
           } catch (Exception ignored) { navTtsReady = false; }
         }
       });
-    } catch (Exception ignored) {}
+    } catch (Exception ignored) { navTts = null; navTtsReady = false; }
   }
 
   static class NavStep {
