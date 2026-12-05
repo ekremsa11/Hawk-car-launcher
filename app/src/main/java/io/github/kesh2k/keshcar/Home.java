@@ -495,8 +495,14 @@ public class Home extends Activity {
       }
       roadView.setVisibility(page == 1 ? View.VISIBLE : View.INVISIBLE);
       if (carImg != null) {
+        carImg.setVisibility(View.VISIBLE);
         carImg.setAlpha(1f);
-        carImg.setElevation(dp(4));
+        carImg.setElevation(dp(10));
+        carImg.bringToFront();
+      }
+      if (carHeadCol != null) {
+        carHeadCol.setElevation(dp(16));
+        carHeadCol.bringToFront();
       }
       roadView.invalidate();
     }
@@ -538,6 +544,7 @@ public class Home extends Activity {
 
   TextView carName, carDetails;
   ImageView carImg;
+  LinearLayout carHeadCol;
   static final int PICK_PHOTO = 41;
 
   View buildCar() {
@@ -555,7 +562,8 @@ public class Home extends Activity {
     LinearLayout col = new LinearLayout(this);
     col.setOrientation(LinearLayout.VERTICAL);
     col.setPadding(dp(26), dp(42), dp(26), dp(20));
-    col.setElevation(dp(12));
+    col.setElevation(dp(16));
+    carHeadCol = col;
     c.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
     LinearLayout head = new LinearLayout(this);
@@ -628,8 +636,9 @@ public class Home extends Activity {
     carImg = new ImageView(this);
     carImg.setAdjustViewBounds(true);
     carImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    carImg.setVisibility(View.VISIBLE);
     carImg.setAlpha(1f);
-    carImg.setElevation(dp(4));
+    carImg.setElevation(dp(10));
     ColorMatrix crisp = new ColorMatrix(new float[]{
         1.04f, 0f, 0f, 0f, 2f,
         0f, 1.04f, 0f, 0f, 2f,
@@ -695,6 +704,8 @@ public class Home extends Activity {
 
   void loadCarImage() {
     if (carImg == null) return;
+    carImg.setVisibility(View.VISIBLE);
+    carImg.setAlpha(1f);
     final File f = new File(getFilesDir(), CAR_PHOTO);
     if (f.isFile()) {
       new Thread(() -> {
@@ -702,6 +713,9 @@ public class Home extends Activity {
         ui.post(() -> {
           if (b != null) carImg.setImageBitmap(b);
           else carImg.setImageDrawable(null);
+          carImg.setVisibility(View.VISIBLE);
+          carImg.setAlpha(1f);
+          carImg.bringToFront();
         });
       }).start();
       return;
@@ -3313,14 +3327,11 @@ public class Home extends Activity {
     final Paint horizonSpeedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint rainPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint snowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint dayTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint nightTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint.FontMetrics speedFm = new Paint.FontMetrics();
 
     final Path laneClipPath = new Path();
     final java.util.Random rng = new java.util.Random(42L);
 
-    // Hafif yağmur ve kar taneleri (sis yok)
     final float[] rx = new float[24];
     final float[] ry = new float[24];
     final float[] rspeed = new float[24];
@@ -3359,12 +3370,6 @@ public class Home extends Activity {
 
       snowPaint.setColor(0xDCF8FAFC);
       snowPaint.setStyle(Paint.Style.FILL);
-
-      dayTintPaint.setStyle(Paint.Style.FILL);
-      dayTintPaint.setColor(0x0F38BDF8);
-
-      nightTintPaint.setStyle(Paint.Style.FILL);
-      nightTintPaint.setColor(0x18020617);
 
       for (int i = 0; i < rx.length; i++) {
         rx[i] = rng.nextFloat();
@@ -3422,12 +3427,10 @@ public class Home extends Activity {
       boolean moving = effSpeed > 0.05f;
       boolean weatherAnim = weatherMode == FX_RAIN || weatherMode == FX_SNOW;
 
-      // Fotoğraftaki asfaltın sağ-ileri perspektifine oturan iki kesikli şerit çizgisi
+      // Araç görselinin görünür kalması için tam ekran opak katman çizilmez; yalnızca şeritler çizilir
       float stageTop = h * 0.24f;
       float stageBot = h * 0.79f;
-      cv.drawRect(0f, stageTop, w, stageBot, headlightGlow ? nightTintPaint : dayTintPaint);
 
-      // Uzak/ufuk noktası sağ-orta asfalt hattına doğru kayar; yakın uç araç önü/sağ şerit hizasına açılır
       float farX = w * 0.61f;
       float farY = h * 0.46f;
       float nearCenterX = w * 0.56f;
@@ -3439,7 +3442,6 @@ public class Home extends Activity {
       float dx = nearCenterX - farX;
       float dy = nearY - farY;
 
-      // Şerit çizgilerinin taşmaması için perspektif şerit koridoru
       laneClipPath.reset();
       laneClipPath.moveTo(farX - farHalfW * 2.2f, farY);
       laneClipPath.lineTo(farX + farHalfW * 2.2f, farY);
@@ -3472,17 +3474,16 @@ public class Home extends Activity {
           float x0 = farX + dx * p0 + side * halfW0;
           float x1 = farX + dx * p1 + side * halfW1;
 
-          int alpha = (int) Math.min(235f, 80f + p1 * 155f);
+          int alpha = (int) Math.min(200f, 65f + p1 * 135f);
           int rgb = (frostyRoad || weatherMode == FX_SNOW) ? 0x00BAE6FD : 0x00F8FAFC;
           laneDashPaint.setColor((alpha << 24) | rgb);
-          laneDashPaint.setStrokeWidth(Math.max(dp(1.8f), dp(1.6f) + dp(3.8f) * p1));
+          laneDashPaint.setStrokeWidth(Math.max(dp(1.6f), dp(1.4f) + dp(3.2f) * p1));
           cv.drawLine(x0, y0, x1, y1, laneDashPaint);
         }
       }
 
       cv.restore();
 
-      // Test/sürüş hızını doğrudan görmek için hız rozeti
       String speedStr = horizonSpeedText();
       float textW = horizonSpeedPaint.measureText(speedStr);
       float pillW = Math.max(dp(116f), textW + dp(34f));
@@ -3500,7 +3501,6 @@ public class Home extends Activity {
           (speedFm.ascent + speedFm.descent) * 0.5f;
       cv.drawText(speedStr, w * 0.5f, textBaseline, horizonSpeedPaint);
 
-      // Abartısız yağmur ve kar efektleri
       if (weatherMode == FX_RAIN) {
         rainPaint.setStrokeWidth(dp(1.25f));
         float tilt = dp(4f) + Math.min(dp(5f), effSpeed * 0.20f);
@@ -3541,7 +3541,6 @@ public class Home extends Activity {
         }
       }
 
-      // Hız 0 iken çizgiler kesinlikle durur; hız arttıkça akış hızlanır
       if (moving) {
         float rate = Math.max(effSpeed * 0.42f, 0.75f);
         phase = (phase + rate * dt) % 1.0f;
