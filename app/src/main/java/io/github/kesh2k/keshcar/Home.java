@@ -3813,67 +3813,88 @@ public class Home extends Activity {
     }
   }
 
-  // Fotoğrafın üzerine düşük maliyetli hareket çizgileri ve hava parçacıkları.
+  // Fotoğrafın gerçek yol açısına oturan hafif hareket ve hava katmanı.
   class PhotoRoadOverlay extends View {
     final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final float[] x = new float[28], y = new float[28], size = new float[28];
+    final float[] x = new float[18], y = new float[18], size = new float[18];
     final java.util.Random random = new java.util.Random(71L);
     float phase = 0f;
     long last = 0L;
+
     PhotoRoadOverlay(Context c) {
       super(c);
       setLayerType(View.LAYER_TYPE_HARDWARE, null);
-      for (int i=0;i<x.length;i++) { x[i]=random.nextFloat(); y[i]=random.nextFloat(); size[i]=0.5f+random.nextFloat(); }
+      for (int i = 0; i < x.length; i++) {
+        x[i] = random.nextFloat();
+        y[i] = random.nextFloat();
+        size[i] = 0.45f + random.nextFloat() * 0.55f;
+      }
       setWillNotDraw(false);
     }
+
     @Override protected void onDraw(Canvas c) {
       super.onDraw(c);
-      float w=getWidth(), h=getHeight();
-      if (w<=0 || h<=0) return;
-      long now=android.os.SystemClock.uptimeMillis();
-      float dt=last==0?0.016f:Math.min(0.05f,(now-last)/1000f); last=now;
-      float speed=roadView==null?0f:Math.max(0f,roadView.speedMps);
-      int weather=roadView==null?RoadMotionView.FX_NONE:roadView.weatherMode;
-      float top=h*0.49f, bottom=h*0.99f, cx=w*0.5f;
-      float speedFactor=Math.min(2.4f,Math.max(0.18f,speed/13f));
-      phase=(phase+dt*(0.24f+speedFactor*0.72f))%1f;
-      // Fotoğrafın yol perspektifine oturan iki kesikli şerit çizgisi.
-      c.save();
-      for(int lane=-1;lane<=1;lane+=2) {
-        for(int i=0;i<8;i++) {
-          float t=(i+phase)/8f; t-= (float)Math.floor(t);
-          float q=t*t;
-          float yy=top+(bottom-top)*q;
-          float half=w*(0.025f+0.47f*q);
-          float xx=cx+lane*half*0.34f;
-          float dashH=h*(0.008f+0.035f*q);
-          p.setColor(0xDDF7FAFC);
-          p.setStrokeWidth(Math.max(1.2f,w*(0.0012f+0.003f*q)));
-          p.setStrokeCap(Paint.Cap.ROUND);
-          c.drawLine(xx,yy,xx,Math.min(bottom,yy+dashH),p);
+      final float w = getWidth(), h = getHeight();
+      if (w <= 0f || h <= 0f) return;
+
+      final long now = android.os.SystemClock.uptimeMillis();
+      final float dt = last == 0L ? 0.016f : Math.min(0.05f, (now - last) / 1000f);
+      last = now;
+      final float speed = roadView == null ? 0f : Math.max(0f, roadView.speedMps);
+      final int weather = roadView == null ? RoadMotionView.FX_NONE : roadView.weatherMode;
+
+      // Fotoğraftaki yol ufukta sağ tarafa kaçıyor; çizgi de aynı perspektifi izler.
+      // Araç dururken şerit sabit kalır. Hız arttıkça kesik çizgi bize doğru akar.
+      if (speed > 0.6f) {
+        phase = (phase + dt * Math.min(1.8f, 0.16f + speed / 17f)) % 1f;
+        p.setColor(0x88F3F6F8);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        for (int i = 0; i < 7; i++) {
+          float t = (i + phase) / 7f;
+          t -= (float) Math.floor(t);
+          float q = t * t;
+          float sx = w * (0.605f + 0.285f * q);
+          float sy = h * (0.425f + 0.535f * q);
+          float ex = sx + w * (0.010f + 0.020f * q);
+          float ey = sy + h * (0.010f + 0.034f * q);
+          p.setStrokeWidth(Math.max(dp(1f), w * (0.0010f + 0.0018f * q)));
+          c.drawLine(sx, sy, ex, ey, p);
         }
+        p.setStyle(Paint.Style.FILL);
       }
-      c.restore();
-      if(weather==RoadMotionView.FX_RAIN || weather==RoadMotionView.FX_SNOW) {
-        for(int i=0;i<x.length;i++) {
-          float px=x[i]*w, py=y[i]*h;
-          if(weather==RoadMotionView.FX_RAIN) {
-            p.setColor(0x667DCBEE); p.setStrokeWidth(Math.max(1f,dp(1f)*size[i]));
-            c.drawLine(px,py,px-dp(3f),py+dp(12f)*size[i],p);
-            y[i]+=dt*(0.55f+size[i]*0.55f); x[i]-=dt*0.035f;
+
+      // Yağmur ve kar az sayıda küçük parçacıkla çizilir; düşük donanımda hafiftir.
+      if (weather == RoadMotionView.FX_RAIN || weather == RoadMotionView.FX_SNOW) {
+        for (int i = 0; i < x.length; i++) {
+          float px = x[i] * w;
+          float py = y[i] * h;
+          if (weather == RoadMotionView.FX_RAIN) {
+            p.setColor(0x557DCBEE);
+            p.setStrokeWidth(Math.max(0.8f, dp(0.8f) * size[i]));
+            c.drawLine(px, py, px - dp(2f), py + dp(7f) * size[i], p);
+            y[i] += dt * (0.42f + size[i] * 0.35f);
+            x[i] -= dt * 0.025f;
           } else {
-            p.setColor(0xCCFFFFFF); c.drawCircle(px,py,dp(1.3f+size[i]*1.8f),p);
-            y[i]+=dt*(0.12f+size[i]*0.16f); x[i]+=(float)Math.sin(now*0.001+i)*dt*0.018f;
+            p.setColor(0x99FFFFFF);
+            c.drawCircle(px, py, dp(0.8f + size[i] * 0.8f), p);
+            y[i] += dt * (0.075f + size[i] * 0.095f);
+            x[i] += (float) Math.sin(now * 0.0008f + i) * dt * 0.012f;
           }
-          if(y[i]>1.03f){y[i]=-0.04f;x[i]=random.nextFloat();}
-          if(x[i]<-0.03f)x[i]=1.03f;
-          if(x[i]>1.03f)x[i]=-0.03f;
+          if (y[i] > 1.02f) { y[i] = -0.03f; x[i] = random.nextFloat(); }
+          if (x[i] < -0.03f) x[i] = 1.03f;
+          if (x[i] > 1.03f) x[i] = -0.03f;
         }
-      } else if(weather==RoadMotionView.FX_FOG) {
-        p.setShader(new android.graphics.LinearGradient(0,h*0.34f,0,h*0.78f,0x009FB5C8,0x449FB5C8,android.graphics.Shader.TileMode.CLAMP));
-        c.drawRect(0,h*0.34f,w,h*0.78f,p); p.setShader(null);
+      } else if (weather == RoadMotionView.FX_FOG) {
+        p.setShader(new android.graphics.LinearGradient(
+            0, h * 0.34f, 0, h * 0.78f, 0x009FB5C8, 0x339FB5C8,
+            android.graphics.Shader.TileMode.CLAMP));
+        c.drawRect(0, h * 0.34f, w, h * 0.78f, p);
+        p.setShader(null);
       }
-      if(speed>0.6f || weather!=RoadMotionView.FX_NONE) postInvalidateOnAnimation();
+
+      // Sürüş çizgileri yalnızca hareket halinde; hava efekti ise hava durumuna göre akar.
+      if (speed > 0.6f || weather != RoadMotionView.FX_NONE) postInvalidateOnAnimation();
     }
   }
 
