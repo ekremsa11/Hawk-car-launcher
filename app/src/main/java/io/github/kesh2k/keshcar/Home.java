@@ -115,8 +115,7 @@ MapView map;
 Me me;
 RoadMotionView roadView;
 boolean dark, following = true;
-​// Gece/Gündüz test override: null = otomatik saat/test, Boolean.TRUE = gece, Boolean.FALSE = gündüz
-Boolean forceNightOverride = null;
+​Boolean forceNightOverride = null;
 ​EditText activeWhereToInput;
 ​LocationManager lm;
 Location lastLoc, geoLoc;
@@ -530,7 +529,7 @@ topActions.setGravity(Gravity.CENTER_VERTICAL);
 edit.setOnClickListener(v -> editCar());
 topActions.addView(edit);
 ​TextView testBtn = new TextView(this);
-testBtn.setText("🧪 Test Menüsü");
+testBtn.setText("Test Menusu");
 testBtn.setTextColor(0xFFFFFFFF);
 testBtn.setTextSize(15);
 testBtn.setTypeface(testBtn.getTypeface(), android.graphics.Typeface.BOLD);
@@ -547,7 +546,7 @@ LinearLayout.LayoutParams tbl = new LinearLayout.LayoutParams(-2, -2);
 tbl.leftMargin = dp(8);
 topActions.addView(testBtn, tbl);
 ​TextView resetBtn = new TextView(this);
-resetBtn.setText("Sıfırla");
+resetBtn.setText("Sifirla");
 resetBtn.setTextColor(0xFFFFFFFF);
 resetBtn.setTextSize(15);
 resetBtn.setTypeface(resetBtn.getTypeface(), android.graphics.Typeface.BOLD);
@@ -701,14 +700,14 @@ form.addView(e, new LinearLayout.LayoutParams(-1, -2));
 stateRow.setOrientation(LinearLayout.HORIZONTAL);
 LinearLayout.LayoutParams srl = new LinearLayout.LayoutParams(-1, -2);
 srl.topMargin = dp(12);
-​TextView pickOnBtn = chip("🟢 car_on Seç");
+​TextView pickOnBtn = chip("car_on Sec");
 pickOnBtn.setOnClickListener(v -> {
 Intent get = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
 try { startActivityForResult(get, PICK_CAR_ON); }
 catch (Exception e) { Toast.makeText(this, R.string.car_no_gallery, Toast.LENGTH_LONG).show(); }
 });
 stateRow.addView(pickOnBtn, new LinearLayout.LayoutParams(0, -2, 1f));
-​TextView pickOffBtn = chip("⚪ car_off Seç");
+​TextView pickOffBtn = chip("car_off Sec");
 pickOffBtn.setOnClickListener(v -> {
 Intent get = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
 try { startActivityForResult(get, PICK_CAR_OFF); }
@@ -718,7 +717,7 @@ LinearLayout.LayoutParams offLp = new LinearLayout.LayoutParams(0, -2, 1f);
 offLp.leftMargin = dp(8);
 stateRow.addView(pickOffBtn, offLp);
 form.addView(stateRow, srl);
-​TextView resetStatesBtn = chip("↩ Varsayılana Dön");
+​TextView resetStatesBtn = chip("Varsayilana Don");
 LinearLayout.LayoutParams rsl = new LinearLayout.LayoutParams(-2, -2);
 rsl.topMargin = dp(10);
 form.addView(resetStatesBtn, rsl);
@@ -729,7 +728,7 @@ if (fOn.isFile()) fOn.delete();
 if (fOff.isFile()) fOff.delete();
 forceNightOverride = null;
 loadCarImage();
-Toast.makeText(this, "Varsayılan Linea gündüz/gece görsellerine dönüldü", Toast.LENGTH_SHORT).show();
+Toast.makeText(this, "Varsayilan Linea gunduz/gece gorsellerine donuldu", Toast.LENGTH_SHORT).show();
 });
 ​final Runnable save = () -> {
 sp.edit().putString("car_name", name.getText().toString().trim()).putString("car_details", details.getText().toString().trim()).apply();
@@ -801,11 +800,11 @@ if (loaded != null) { streets = loaded; offlineShown = null; maybeStreet(); }
 Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
 intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
 intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR");
-intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Aranacak yeri söyleyin...");
+intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Aranacak yeri soyleyin...");
 try {
 startActivityForResult(intent, REQ_VOICE_SEARCH);
 } catch (Exception e) {
-Toast.makeText(this, "Sesli arama bu cihazda kullanılamıyor", Toast.LENGTH_SHORT).show();
+Toast.makeText(this, "Sesli arama bu cihazda kullanilamiyor", Toast.LENGTH_SHORT).show();
 }
 }
 ​@Override protected void onActivityResult(int req, int res, Intent data) {
@@ -821,7 +820,7 @@ activeWhereToInput.setText(spoken);
 activeWhereToInput.setSelection(spoken.length());
 activeWhereToInput.requestFocus();
 }
-Toast.makeText(this, "Yazıldı: " + spoken, Toast.LENGTH_SHORT).show();
+Toast.makeText(this, "Yazildi: " + spoken, Toast.LENGTH_SHORT).show();
 }
 }
 }
@@ -838,7 +837,7 @@ final boolean ok = saveNamedCarPhoto(uri, targetName);
 ui.post(() -> {
 if (ok) {
 loadCarImage();
-Toast.makeText(this, label + " resmi güncellendi", Toast.LENGTH_SHORT).show();
+Toast.makeText(this, label + " resmi guncellendi", Toast.LENGTH_SHORT).show();
 } else {
 Toast.makeText(this, R.string.car_photo_error, Toast.LENGTH_LONG).show();
 }
@@ -940,10 +939,10 @@ getSharedPreferences("home", MODE_PRIVATE).edit()
 }
 ​void confirmResetTripData() {
 new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-.setTitle("Kilometre Verilerini Sıfırla")
-.setMessage("Mevcut sürüş mesafesi, süre, maksimum hız ve toplam kilometre kayıtları sıfırlansın mı?")
-.setPositiveButton("Sıfırla", (d, w) -> resetAllTripData())
-.setNegativeButton("İptal", null)
+.setTitle("Kilometre Verilerini Sifirla")
+.setMessage("Mevcut surus mesafesi, sure, maksimum hiz ve toplam kilometre kayitlari sifirlansin mi?")
+.setPositiveButton("Sifirla", (d, w) -> resetAllTripData())
+.setNegativeButton("Iptal", null)
 .show();
 }
 ​void resetAllTripData() {
@@ -956,7 +955,7 @@ tripStart = 0L;
 tripLastAt = 0L;
 saveTrip();
 updateTrip();
-Toast.makeText(this, "Kilometre verileri sıfırlandı", Toast.LENGTH_SHORT).show();
+Toast.makeText(this, "Kilometre verileri sifirlandi", Toast.LENGTH_SHORT).show();
 }
 ​void addTrip(float meters, float secs, int kmh) {
 loadTrip();
@@ -1038,11 +1037,11 @@ input.setSingleLine(true);
 input.setTextSize(20);
 input.setMinHeight(dp(64));
 input.setPadding(dp(16), dp(12), dp(16), dp(12));
-input.setHint("Şehir, ilçe veya yer ara...");
+input.setHint("Sehir, ilce veya yer ara...");
 activeWhereToInput = input;
 searchRow.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
 ​TextView voiceBtn = new TextView(this);
-voiceBtn.setText("🎙️ Sesli");
+voiceBtn.setText("Sesli");
 voiceBtn.setTextColor(0xFFFFFFFF);
 voiceBtn.setTextSize(16);
 voiceBtn.setTypeface(voiceBtn.getTypeface(), android.graphics.Typeface.BOLD);
@@ -1089,7 +1088,7 @@ homeRow.setOrientation(LinearLayout.HORIZONTAL);
 LinearLayout.LayoutParams hrl = new LinearLayout.LayoutParams(-1, -2);
 hrl.topMargin = dp(14);
 ​TextView markHomeBtn = new TextView(this);
-markHomeBtn.setText("🏠 Evim Burasını İşaretle");
+markHomeBtn.setText("Evim Burasini Isaretle");
 markHomeBtn.setTextColor(0xFFFFFFFF);
 markHomeBtn.setTextSize(16);
 markHomeBtn.setTypeface(markHomeBtn.getTypeface(), android.graphics.Typeface.BOLD);
@@ -1107,7 +1106,7 @@ if (dlgRef[0] != null) dlgRef[0].dismiss();
 });
 homeRow.addView(markHomeBtn, new LinearLayout.LayoutParams(0, dp(62), 1f));
 ​TextView goHomeBtn = new TextView(this);
-goHomeBtn.setText("🧭 Evime Git");
+goHomeBtn.setText("Evime Git");
 goHomeBtn.setTextColor(0xFFFFFFFF);
 goHomeBtn.setTextSize(16);
 goHomeBtn.setTypeface(goHomeBtn.getTypeface(), android.graphics.Typeface.BOLD);
@@ -1122,7 +1121,7 @@ press(goHomeBtn);
 goHomeBtn.setOnClickListener(v -> {
 GeoPoint hp = getSavedHomePoint();
 if (hp == null) {
-Toast.makeText(this, "Önce 'Evim Burasını İşaretle' butonuna bas", Toast.LENGTH_SHORT).show();
+Toast.makeText(this, "Once 'Evim Burasini Isaretle' butonuna bas", Toast.LENGTH_SHORT).show();
 return;
 }
 if (dlgRef[0] != null) dlgRef[0].dismiss();
@@ -1134,7 +1133,7 @@ homeRow.addView(goHomeBtn, gbl);
 ​box.addView(homeRow, hrl);
 ​if (navTargetPt != null || !navSteps.isEmpty()) {
 TextView cancelRouteBtn = new TextView(this);
-cancelRouteBtn.setText("✕ Rotayı İptal Et");
+cancelRouteBtn.setText("Rotayi Iptal Et");
 cancelRouteBtn.setTextColor(0xFFFFFFFF);
 cancelRouteBtn.setTextSize(16);
 cancelRouteBtn.setTypeface(cancelRouteBtn.getTypeface(), android.graphics.Typeface.BOLD);
@@ -1156,7 +1155,7 @@ crl.topMargin = dp(12);
 box.addView(cancelRouteBtn, crl);
 }
 ​AlertDialog dlg = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-.setTitle("Nereye Gitmek İstiyorsun?")
+.setTitle("Nereye Gitmek Istiyorsun?")
 .setView(scroller)
 .setNegativeButton("Kapat", null)
 .create();
@@ -3121,8 +3120,6 @@ final Paint snowHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 final Paint fogPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 final Paint.FontMetrics speedFm = new Paint.FontMetrics();
 ​final Path roadPath = new Path();
-final Path topFacePath = new Path();
-final Path outerWallPath = new Path();
 final java.util.Random rng = new java.util.Random(42L);
 ​final float[] rx = new float[44];
 final float[] ry = new float[44];
@@ -3215,8 +3212,7 @@ invalidate();
 if (w == cachedW && h == cachedH && cachedAsphalt != null) return;
 cachedW = w;
 cachedH = h;
-​// Arka plandaki Linea görseli görünecek şekilde şeffaf/hafif geçişli asfalt
-cachedAsphalt = new android.graphics.LinearGradient(
+​cachedAsphalt = new android.graphics.LinearGradient(
 cx, topY, cx, botY,
 new int[]{0x180F172A, 0x3A111827, 0x5C070B14},
 new float[]{0f, 0.54f, 1f},
@@ -3269,8 +3265,7 @@ roadSheen.setShader(cachedSheen);
 cv.drawPath(roadPath, roadSheen);
 }
 ​float span = botY - topY;
-​// Bariyer ayakları ve reflektörler (hıza göre akar, 0 km/h iken durur)
-curbContactShadow.setStyle(Paint.Style.STROKE);
+​curbContactShadow.setStyle(Paint.Style.STROKE);
 curbContactShadow.setStrokeCap(Paint.Cap.ROUND);
 ​for (int side = -1; side <= 1; side += 2) {
 for (int i = 0; i < 6; i++) {
@@ -3396,7 +3391,7 @@ box.setPadding(dp(28), dp(22), dp(28), dp(26));
 scroller.addView(box, new FrameLayout.LayoutParams(-1, -2));
 ​final AlertDialog[] dlgRef = new AlertDialog[1];
 ​TextView h1 = new TextView(this);
-h1.setText("🚗 ARAÇ HAREKET & GECE/GÜNDÜZ TESTİ");
+h1.setText("ARAC HAREKET & GECE/GUNDUZ TESTI");
 h1.setTextColor(0xFF38BDF8);
 h1.setTextSize(17);
 h1.setTypeface(h1.getTypeface(), android.graphics.Typeface.BOLD);
@@ -3405,12 +3400,12 @@ box.addView(h1);
 rowS.setOrientation(LinearLayout.HORIZONTAL);
 LinearLayout.LayoutParams rsl = new LinearLayout.LayoutParams(-1, -2);
 rsl.topMargin = dp(12);
-​rowS.addView(makeChipBtn("🛑 Dur (0)", 0xFF334155, v -> applyTestCarSpeed(0f, false)), new LinearLayout.LayoutParams(0, dp(68), 1f));
-​TextView b45 = makeChipBtn("▶ 45 km/h", 0xFF0369A1, v -> applyTestCarSpeed(12.5f, true));
+​rowS.addView(makeChipBtn("Dur (0)", 0xFF334155, v -> applyTestCarSpeed(0f, false)), new LinearLayout.LayoutParams(0, dp(68), 1f));
+​TextView b45 = makeChipBtn("45 km/h", 0xFF0369A1, v -> applyTestCarSpeed(12.5f, true));
 LinearLayout.LayoutParams b45l = new LinearLayout.LayoutParams(0, dp(68), 1f);
 b45l.leftMargin = dp(12);
 rowS.addView(b45, b45l);
-​TextView b110 = makeChipBtn("⚡ 110 km/h", 0xFF1D4ED8, v -> applyTestCarSpeed(30.5f, true));
+​TextView b110 = makeChipBtn("110 km/h", 0xFF1D4ED8, v -> applyTestCarSpeed(30.5f, true));
 LinearLayout.LayoutParams b110l = new LinearLayout.LayoutParams(0, dp(68), 1f);
 b110l.leftMargin = dp(12);
 rowS.addView(b110, b110l);
@@ -3419,14 +3414,14 @@ rowS.addView(b110, b110l);
 rowDN.setOrientation(LinearLayout.HORIZONTAL);
 LinearLayout.LayoutParams rdnl = new LinearLayout.LayoutParams(-1, -2);
 rdnl.topMargin = dp(12);
-​rowDN.addView(makeChipBtn("☀️ Gündüz (Işık Kapalı)", 0xFFB45309, v -> setForcedNightMode(false)), new LinearLayout.LayoutParams(0, dp(64), 1f));
-​TextView bNight = makeChipBtn("🌙 Gece (Işık Açık)", 0xFF312E81, v -> setForcedNightMode(true));
+​rowDN.addView(makeChipBtn("Gunduz (Isik Kapali)", 0xFFB45309, v -> setForcedNightMode(false)), new LinearLayout.LayoutParams(0, dp(64), 1f));
+​TextView bNight = makeChipBtn("Gece (Isik Acik)", 0xFF312E81, v -> setForcedNightMode(true));
 LinearLayout.LayoutParams bnl = new LinearLayout.LayoutParams(0, dp(64), 1f);
 bnl.leftMargin = dp(12);
 rowDN.addView(bNight, bnl);
 ​box.addView(rowDN, rdnl);
 ​TextView h2 = new TextView(this);
-h2.setText("⛅ HAVA DURUMU TESTİ");
+h2.setText("HAVA DURUMU TESTI");
 h2.setTextColor(0xFFFDE047);
 h2.setTextSize(17);
 h2.setTypeface(h2.getTypeface(), android.graphics.Typeface.BOLD);
@@ -3437,12 +3432,12 @@ box.addView(h2, h2l);
 rowW1.setOrientation(LinearLayout.HORIZONTAL);
 LinearLayout.LayoutParams rw1l = new LinearLayout.LayoutParams(-1, -2);
 rw1l.topMargin = dp(12);
-​rowW1.addView(makeChipBtn("❄️ Karlı (-1°)", 0xFF0284C7, v -> applyTestWeather("Karlı", "-1°", RoadMotionView.FX_SNOW, true)), new LinearLayout.LayoutParams(0, dp(68), 1f));
-​TextView bRain = makeChipBtn("🌧️ Yağmurlu (2°)", 0xFF1E3A8A, v -> applyTestWeather("Yağmurlu", "2°", RoadMotionView.FX_RAIN, false));
+​rowW1.addView(makeChipBtn("Karli (-1°)", 0xFF0284C7, v -> applyTestWeather("Karlı", "-1°", RoadMotionView.FX_SNOW, true)), new LinearLayout.LayoutParams(0, dp(68), 1f));
+​TextView bRain = makeChipBtn("Yagmurlu (2°)", 0xFF1E3A8A, v -> applyTestWeather("Yağmurlu", "2°", RoadMotionView.FX_RAIN, false));
 LinearLayout.LayoutParams brl = new LinearLayout.LayoutParams(0, dp(68), 1f);
 brl.leftMargin = dp(12);
 rowW1.addView(bRain, brl);
-​TextView bFog = makeChipBtn("🌫️ Sisli (0°)", 0xFF475569, v -> applyTestWeather("Sisli", "0°", RoadMotionView.FX_FOG, true));
+​TextView bFog = makeChipBtn("Sisli (0°)", 0xFF475569, v -> applyTestWeather("Sisli", "0°", RoadMotionView.FX_FOG, true));
 LinearLayout.LayoutParams bfl = new LinearLayout.LayoutParams(0, dp(68), 1f);
 bfl.leftMargin = dp(12);
 rowW1.addView(bFog, bfl);
@@ -3451,12 +3446,12 @@ rowW1.addView(bFog, bfl);
 rowW2.setOrientation(LinearLayout.HORIZONTAL);
 LinearLayout.LayoutParams rw2l = new LinearLayout.LayoutParams(-1, -2);
 rw2l.topMargin = dp(12);
-​rowW2.addView(makeChipBtn("⛅ Parçalı (6°)", 0xFF334155, v -> applyTestWeather("Parçalı Bulutlu", "6°", RoadMotionView.FX_NONE, false)), new LinearLayout.LayoutParams(0, dp(68), 1f));
-​TextView bSun = makeChipBtn("☀️ Açık (12°)", 0xFFB45309, v -> applyTestWeather("Açık", "12°", RoadMotionView.FX_NONE, false));
+​rowW2.addView(makeChipBtn("Parcali (6°)", 0xFF334155, v -> applyTestWeather("Parçalı Bulutlu", "6°", RoadMotionView.FX_NONE, false)), new LinearLayout.LayoutParams(0, dp(68), 1f));
+​TextView bSun = makeChipBtn("Acik (12°)", 0xFFB45309, v -> applyTestWeather("Açık", "12°", RoadMotionView.FX_NONE, false));
 LinearLayout.LayoutParams bsl = new LinearLayout.LayoutParams(0, dp(68), 1f);
 bsl.leftMargin = dp(12);
 rowW2.addView(bSun, bsl);
-​TextView bExit = makeChipBtn("⏹ Testten Çık", 0xFF065F46, v -> {
+​TextView bExit = makeChipBtn("Testten Cik", 0xFF065F46, v -> {
 exitTestModeCompletely();
 if (dlgRef[0] != null) dlgRef[0].dismiss();
 });
@@ -3464,14 +3459,14 @@ LinearLayout.LayoutParams bel = new LinearLayout.LayoutParams(0, dp(68), 1f);
 bel.leftMargin = dp(12);
 rowW2.addView(bExit, bel);
 ​box.addView(rowW2, rw2l);
-​TextView bClose = makeChipBtn("✕ Kapat", 0xFF991B1B, v -> {
+​TextView bClose = makeChipBtn("Kapat", 0xFF991B1B, v -> {
 if (dlgRef[0] != null) dlgRef[0].dismiss();
 });
 LinearLayout.LayoutParams bcl = new LinearLayout.LayoutParams(-1, dp(60));
 bcl.topMargin = dp(18);
 box.addView(bClose, bcl);
 ​AlertDialog dlg = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-.setTitle("Sürüş & Hava Test Menüsü")
+.setTitle("Surus & Hava Test Menusu")
 .setView(scroller)
 .create();
 dlgRef[0] = dlg;
@@ -3491,7 +3486,7 @@ roadView.setHeadlightGlow(night);
 roadView.invalidate();
 }
 loadCarImage();
-Toast.makeText(this, night ? "Gece modu: Araç ışıkları açıldı" : "Gündüz modu: Araç ışıkları kapatıldı", Toast.LENGTH_SHORT).show();
+Toast.makeText(this, night ? "Gece modu: Arac isiklari acildi" : "Gunduz modu: Arac isiklari kapatildi", Toast.LENGTH_SHORT).show();
 }
 ​void applyTestCarSpeed(float mps, boolean enableMotion) {
 simMotionActive = enableMotion && mps > 0.05f;
@@ -3527,7 +3522,7 @@ loadCarImage();
 if (speedNum != null) speedNum.setText("0");
 restoreWeatherSnapshotIfNeeded();
 if (wSub != null) syncWeatherFxFromLabel(wSub.getText());
-Toast.makeText(this, "Test modu kapatıldı, gerçek sensör/saat aktif", Toast.LENGTH_SHORT).show();
+Toast.makeText(this, "Test modu kapatildi, gercek sensor/saat aktif", Toast.LENGTH_SHORT).show();
 }
 ​void applyTestWeather(String condLabel, String tempText, int fxMode, boolean icy) {
 testWeatherOverride = true;
@@ -3570,7 +3565,7 @@ getSharedPreferences("home", MODE_PRIVATE).edit()
 .putString("home_label", clean).apply();
 refreshHomeMarkerOnMap();
 if (map != null) map.getController().animateTo(pt);
-Toast.makeText(this, "Evim haritada işaretlendi: " + clean, Toast.LENGTH_SHORT).show();
+Toast.makeText(this, "Evim haritada isaretlendi: " + clean, Toast.LENGTH_SHORT).show();
 }
 ​void saveCurrentLocationAsHome() {
 GeoPoint pt = getBestGpsOrMapPoint();
@@ -3671,7 +3666,7 @@ press(navVoiceToggleTv);
 navVoiceToggleTv.setOnClickListener(v -> toggleNavVoiceEnabled());
 syncNavVoiceToggleUi();
 ​navCancelTv = new TextView(this);
-navCancelTv.setText("✕ İptal");
+navCancelTv.setText("Iptal");
 navCancelTv.setTextColor(0xFFFFFFFF);
 navCancelTv.setTextSize(15);
 navCancelTv.setTypeface(navCancelTv.getTypeface(), android.graphics.Typeface.BOLD);
@@ -3701,7 +3696,7 @@ if (!navSteps.isEmpty() && navStepIdx < navSteps.size()) speakNav(navSteps.get(n
 });
 navBannerBox.setOnLongClickListener(v -> {
 clearNavRoute();
-Toast.makeText(this, "Rota kapatıldı", Toast.LENGTH_SHORT).show();
+Toast.makeText(this, "Rota kapatildi", Toast.LENGTH_SHORT).show();
 return true;
 });
 }
@@ -3727,7 +3722,7 @@ step.announcedNear = true;
 speakNav((distM > 25.0 ? (Math.round(distM / 10.0) * 10) + " metre sonra " : "") + step.instruction, false);
 }
 if (cur.distanceToAsDouble(navTargetPt) < 35.0) {
-speakNav("Hedefe ulaştınız", true);
+speakNav("Hedefe ulastiniz", true);
 clearNavRoute();
 }
 }
@@ -3757,7 +3752,7 @@ pts.add(fromPt);
 pts.add(toPt);
 double distKm = fromPt.distanceToAsDouble(toPt) / 1000.0;
 navSteps.clear();
-navSteps.add(new NavStep(toPt, "↑ " + label + " yönüne ilerleyin", distKm * 1000.0));
+navSteps.add(new NavStep(toPt, "↑ " + label + " yonune ilerleyin", distKm * 1000.0));
 navStepIdx = 0;
 lastNavSpoken = "";
 if (navRouteLine != null) map.getOverlays().remove(navRouteLine);
@@ -3772,8 +3767,8 @@ map.zoomToBoundingBox(BoundingBox.fromGeoPoints(pts), true, dp(64));
 map.invalidate();
 updateLiveNavGuidance();
 String infoMsg = String.format(Locale.getDefault(), "%s • %.1f km", label, distKm);
-if (offlineFallback) infoMsg = "Çevrimdışı/yerel rota: " + infoMsg;
-speakNav(label + " rotası başlatıldı. Hedefe " + String.format(Locale.getDefault(), "%.1f kilometre", distKm), true);
+if (offlineFallback) infoMsg = "Cevrimdisi/yerel rota: " + infoMsg;
+speakNav(label + " rotasi baslatildi. Hedefe " + String.format(Locale.getDefault(), "%.1f kilometre", distKm), true);
 Toast.makeText(this, infoMsg, Toast.LENGTH_LONG).show();
 }
 ​void fetchAndDrawOsrmRoute(final GeoPoint fromPt, final GeoPoint toPt, final String label) {
@@ -3851,7 +3846,7 @@ return;
 }
 navSteps.clear();
 if (parsedSteps.isEmpty()) {
-navSteps.add(new NavStep(toPt, "↑ " + label + " yönüne ilerleyin", fDist * 1000.0));
+navSteps.add(new NavStep(toPt, "↑ " + label + " yonune ilerleyin", fDist * 1000.0));
 } else {
 navSteps.addAll(parsedSteps);
 }
@@ -3875,20 +3870,20 @@ Toast.makeText(this, String.format(Locale.getDefault(), "%s • %.1f km • %.0f
 }
 ​String buildTurkishManeuver(String type, String mod, String roadName, String targetLabel) {
 String roadSuffix = (roadName != null && !roadName.trim().isEmpty()) ? " (" + roadName.trim() + ")" : "";
-if ("arrive".equals(type)) return "Hedefe varın: " + targetLabel;
-if ("roundabout".equals(type) || "rotary".equals(type)) return "Kavşağa girin" + roadSuffix;
-if ("uturn".equals(type)) return "U dönüşü yapın" + roadSuffix;
+if ("arrive".equals(type)) return "Hedefe varin: " + targetLabel;
+if ("roundabout".equals(type) || "rotary".equals(type)) return "Kavsaga girin" + roadSuffix;
+if ("uturn".equals(type)) return "U donusu yapin" + roadSuffix;
 if (mod.contains("left")) {
-if (mod.contains("sharp")) return "Keskin sola dönün" + roadSuffix;
-if (mod.contains("slight")) return "Hafif sola dönün" + roadSuffix;
-return "Sola dönün" + roadSuffix;
+if (mod.contains("sharp")) return "Keskin sola donun" + roadSuffix;
+if (mod.contains("slight")) return "Hafif sola donun" + roadSuffix;
+return "Sola donun" + roadSuffix;
 }
 if (mod.contains("right")) {
-if (mod.contains("sharp")) return "Keskin sağa dönün" + roadSuffix;
-if (mod.contains("slight")) return "Hafif sağa dönün" + roadSuffix;
-return "Sağa dönün" + roadSuffix;
+if (mod.contains("sharp")) return "Keskin saga donun" + roadSuffix;
+if (mod.contains("slight")) return "Hafif saga donun" + roadSuffix;
+return "Saga donun" + roadSuffix;
 }
-return "Düz devam edin" + roadSuffix;
+return "Duz devam edin" + roadSuffix;
 }
 ​static class SearchCandidate {
 final String title;
@@ -3905,7 +3900,7 @@ if (q == null || q.trim().isEmpty()) return;
 final String cleanQ = q.trim();
 lastSpokenNavQuery = cleanQ;
 getSharedPreferences("home", MODE_PRIVATE).edit().putString("last_nav_query", cleanQ).apply();
-Toast.makeText(this, cleanQ + " aranıyor...", Toast.LENGTH_SHORT).show();
+Toast.makeText(this, cleanQ + " araniyor...", Toast.LENGTH_SHORT).show();
 new Thread(() -> {
 final List<SearchCandidate> results = new ArrayList<>();
 try {
@@ -3930,12 +3925,12 @@ if (shortTitle.isEmpty()) shortTitle = full.split(",")[0].trim();
 results.add(new SearchCandidate(shortTitle, full, new GeoPoint(lat, lon)));
 }
 } catch (Exception ignored) {
-ui.post(() -> Toast.makeText(this, "İnternet hatası", Toast.LENGTH_SHORT).show());
+ui.post(() -> Toast.makeText(this, "Internet hatasi", Toast.LENGTH_SHORT).show());
 return;
 }
 ui.post(() -> {
 if (results.isEmpty()) {
-Toast.makeText(this, "Yer bulunamadı", Toast.LENGTH_SHORT).show();
+Toast.makeText(this, "Yer bulunamadi", Toast.LENGTH_SHORT).show();
 return;
 }
 showCandidatePickerDialog(cleanQ, results);
@@ -3951,7 +3946,7 @@ box.setPadding(dp(24), dp(18), dp(24), dp(22));
 scroller.addView(box, new FrameLayout.LayoutParams(-1, -2));
 ​final AlertDialog[] dlgRef = new AlertDialog[1];
 ​TextView info = new TextView(this);
-info.setText(""" + query + "" için " + items.size() + " sonuç bulundu. Gitmek istediğin yeri seç:");
+info.setText(""" + query + "" icin " + items.size() + " sonuc bulundu. Gitmek istedigin yeri sec:");
 info.setTextColor(0xFFCBD5E1);
 info.setTextSize(15);
 box.addView(info);
@@ -3966,7 +3961,7 @@ bg.setStroke(dp(1), 0xFF334155);
 row.setBackground(bg);
 press(row);
 ​TextView t1 = new TextView(this);
-t1.setText("📍 " + sc.title);
+t1.setText(sc.title);
 t1.setTextColor(0xFFFFFFFF);
 t1.setTextSize(17);
 t1.setTypeface(t1.getTypeface(), android.graphics.Typeface.BOLD);
@@ -3989,9 +3984,9 @@ rlp.topMargin = dp(10);
 box.addView(row, rlp);
 }
 ​AlertDialog dlg = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-.setTitle("Konum Seç")
+.setTitle("Konum Sec")
 .setView(scroller)
-.setNegativeButton("İptal", null)
+.setNegativeButton("Iptal", null)
 .create();
 dlgRef[0] = dlg;
 dlg.setOnDismissListener(x -> immersive());
@@ -4117,7 +4112,7 @@ String sub = wSub != null ? wSub.getText().toString() : "";
 boolean icy = sub.contains("Karlı") || sub.contains("Sulu Kar") || sub.contains("Sisli");
 if (weatherAlertView != null) {
 if (icy) {
-weatherAlertView.setText("DİKKAT BUZLANMA OLABİLİR");
+weatherAlertView.setText("DIKKAT BUZLANMA OLABILIR");
 weatherAlertView.setTextColor(0xFFFDE047);
 weatherAlertView.setVisibility(View.VISIBLE);
 } else {
@@ -4125,7 +4120,7 @@ weatherAlertView.setText("");
 weatherAlertView.setVisibility(View.GONE);
 }
 } else if (icy) {
-Toast.makeText(this, "DİKKAT BUZLANMA OLABİLİR", Toast.LENGTH_SHORT).show();
+Toast.makeText(this, "DIKKAT BUZLANMA OLABILIR", Toast.LENGTH_SHORT).show();
 }
 }
 ​void persistWeatherSnapshot() {}
@@ -4137,13 +4132,13 @@ return new GeoPoint(39.908, 30.004);
 }
 ​String formatNavInstructionWithArrow(String rawInstruction) {
 String txt = rawInstruction == null ? "" : rawInstruction.trim();
-if (txt.isEmpty()) return "↑ Düz devam edin";
+if (txt.isEmpty()) return "↑ Duz devam edin";
 String low = txt.toLowerCase(Locale.ROOT);
 if (low.startsWith("↰") || low.startsWith("↱") || low.startsWith("↩") || low.startsWith("⟳") || low.startsWith("↑")) return txt;
 if (low.contains("sola")) return "↰ " + txt;
-if (low.contains("sağa")) return "↱ " + txt;
-if (low.contains("u dönüş")) return "↩ " + txt;
-if (low.contains("kavşak")) return "⟳ " + txt;
+if (low.contains("saga")) return "↱ " + txt;
+if (low.contains("u donus")) return "↩ " + txt;
+if (low.contains("kavsak")) return "⟳ " + txt;
 return "↑ " + txt;
 }
 ​void speakNav(String msg, boolean force) {
@@ -4164,7 +4159,7 @@ return getSharedPreferences("home", MODE_PRIVATE).getBoolean("nav_voice_enabled"
 }
 ​void syncNavVoiceToggleUi() {
 if (navVoiceToggleTv != null) {
-navVoiceToggleTv.setText(isNavVoiceEnabled() ? "🔊 Sesli AÇIK" : "🔇 Sesli KAPALI");
+navVoiceToggleTv.setText(isNavVoiceEnabled() ? "Sesli ACIK" : "Sesli KAPALI");
 GradientDrawable bg = new GradientDrawable();
 bg.setColor(isNavVoiceEnabled() ? 0xFF0369A1 : 0xFF334155);
 bg.setCornerRadius(dp(14));
@@ -4175,7 +4170,7 @@ navVoiceToggleTv.setBackground(bg);
 boolean next = !isNavVoiceEnabled();
 getSharedPreferences("home", MODE_PRIVATE).edit().putBoolean("nav_voice_enabled", next).apply();
 syncNavVoiceToggleUi();
-Toast.makeText(this, next ? "Sesli navigasyon açıldı" : "Sesli navigasyon kapatıldı", Toast.LENGTH_SHORT).show();
+Toast.makeText(this, next ? "Sesli navigasyon acildi" : "Sesli navigasyon kapatildi", Toast.LENGTH_SHORT).show();
 }
 ​void ensureNavTts() {
 if (navTts != null) return;
