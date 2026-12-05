@@ -636,16 +636,15 @@ public class Home extends Activity {
     };
     FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(-1, dp(52), Gravity.BOTTOM);
     fl.leftMargin = fl.rightMargin = dp(18);
-    floor.setTranslationY(dp(34f));
     stage.addView(floor, fl);
 
     carImg = new ImageView(this);
     carImg.setAdjustViewBounds(true);
     carImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
     carImg.setAlpha(1f);
-    carImg.setScaleX(1.02f);
-    carImg.setScaleY(1.02f);
-    carImg.setTranslationY(dp(22f));
+    carImg.setScaleX(0.95f);
+    carImg.setScaleY(0.95f);
+    carImg.setTranslationY(dp(28f));
     carImg.setElevation(dp(8));
     ColorMatrix crisp = new ColorMatrix(new float[]{
         1.06f, 0f, 0f, 0f, 4f,
@@ -711,43 +710,13 @@ public class Home extends Activity {
     carDetails.setText(n.isEmpty() && d.isEmpty() ? getString(R.string.car_default_details) : d);
   }
 
-  Bitmap trimTransparentCarMargin(Bitmap source) {
-    if (source == null || !source.hasAlpha()) return source;
-    int w = source.getWidth(), h = source.getHeight();
-    int[] row = new int[w];
-    int minX = w, minY = h, maxX = -1, maxY = -1;
-    for (int y = 0; y < h; y++) {
-      source.getPixels(row, 0, w, 0, y, w, 1);
-      for (int x = 0; x < w; x++) {
-        if (((row[x] >>> 24) & 0xFF) > 18) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-        }
-      }
-    }
-    if (maxX < minX || maxY < minY) return source;
-    int padX = Math.max(2, (maxX - minX + 1) / 35);
-    int padY = Math.max(2, (maxY - minY + 1) / 35);
-    minX = Math.max(0, minX - padX);
-    minY = Math.max(0, minY - padY);
-    maxX = Math.min(w - 1, maxX + padX);
-    maxY = Math.min(h - 1, maxY + padY);
-    if (minX == 0 && minY == 0 && maxX == w - 1 && maxY == h - 1) return source;
-    Bitmap cropped = Bitmap.createBitmap(source, minX, minY, maxX - minX + 1, maxY - minY + 1);
-    if (cropped != source) source.recycle();
-    return cropped;
-  }
-
   void loadCarImage() {
     if (carImg == null) return;
     boolean moving = (simMotionActive ? simSpeedMps : Math.max(0f, lastMps)) >= 0.65f;
     File stateFile = new File(getFilesDir(), moving ? CAR_ON_PHOTO : CAR_OFF_PHOTO);
     if (stateFile.isFile()) {
       new Thread(() -> {
-        Bitmap decoded = BitmapFactory.decodeFile(stateFile.getPath());
-        final Bitmap b = trimTransparentCarMargin(decoded);
+        final Bitmap b = BitmapFactory.decodeFile(stateFile.getPath());
         ui.post(() -> {
           if (b != null) carImg.setImageBitmap(b);
           else carImg.setImageResource(moving ? R.drawable.car_on : R.drawable.car_off);
@@ -761,8 +730,7 @@ public class Home extends Activity {
       return;
     }
     new Thread(() -> {
-      Bitmap decoded = BitmapFactory.decodeFile(f.getPath());
-      final Bitmap b = trimTransparentCarMargin(decoded);
+      final Bitmap b = BitmapFactory.decodeFile(f.getPath());
       ui.post(() -> {
         if (b != null) carImg.setImageBitmap(b);
         else carImg.setImageResource(moving ? R.drawable.car_on : R.drawable.car_off);
@@ -3574,47 +3542,46 @@ public class Home extends Activity {
     }
 
     void drawSpeedGauge(Canvas cv, float w, float h, float cx) {
-      // Kompakt, otomotiv ekranı hissinde yarım daire hız skalası.
-      // Gösterge korunur; yalnızca gereksiz genişliği ve yüksekliği azaltılır.
-      float radiusX = Math.min(w * 0.255f, h * 0.34f);
-      float radiusY = Math.min(h * 0.135f, w * 0.105f);
-      float gaugeCy = h * 0.205f;
+      // Ekran oranına uyumlu yarım daire hız skalası.
+      float radiusX = Math.min(w * 0.36f, h * 0.43f);
+      float radiusY = Math.min(h * 0.205f, w * 0.15f);
+      float gaugeCy = h * 0.225f;
       float left = cx - radiusX, right = cx + radiusX;
-      float top = gaugeCy - radiusY, bottom = gaugeCy + radiusY * 0.12f;
+      float top = gaugeCy - radiusY, bottom = gaugeCy + radiusY * 0.18f;
 
       arcPath.reset();
       arcPath.moveTo(left, bottom);
-      arcPath.cubicTo(cx - radiusX * 0.82f, top - radiusY * 0.04f,
-          cx + radiusX * 0.82f, top - radiusY * 0.04f, right, bottom);
-      gaugeGlow.setColor(0x4439D9F5);
-      gaugeGlow.setStrokeWidth(dp(3f));
+      arcPath.cubicTo(cx - radiusX * 0.82f, top - radiusY * 0.08f,
+          cx + radiusX * 0.82f, top - radiusY * 0.08f, right, bottom);
+      gaugeGlow.setColor(0x5539D9F5);
+      gaugeGlow.setStrokeWidth(dp(5f));
       cv.drawPath(arcPath, gaugeGlow);
-      gaugeLine.setColor(0xB84ED7F1);
-      gaugeLine.setStrokeWidth(dp(1.25f));
+      gaugeLine.setColor(0xA64ED7F1);
+      gaugeLine.setStrokeWidth(dp(1.35f));
       cv.drawPath(arcPath, gaugeLine);
 
-      for (int i = 0; i <= 10; i++) {
-        float a = (float) Math.PI + (float) Math.PI * i / 10f;
-        float x1 = cx + (float) Math.cos(a) * radiusX * 0.86f;
-        float y1 = gaugeCy + (float) Math.sin(a) * radiusY * 0.86f;
-        float x2 = cx + (float) Math.cos(a) * radiusX * 0.96f;
-        float y2 = gaugeCy + (float) Math.sin(a) * radiusY * 0.96f;
-        gaugeTick.setColor(i % 2 == 0 ? 0xC94DE2F3 : 0x7045C7E8);
-        gaugeTick.setStrokeWidth(i % 2 == 0 ? dp(1.8f) : dp(1.1f));
+      for (int i = 0; i <= 12; i++) {
+        float a = (float) Math.PI + (float) Math.PI * i / 12f;
+        float x1 = cx + (float) Math.cos(a) * radiusX * 0.83f;
+        float y1 = gaugeCy + (float) Math.sin(a) * radiusY * 0.83f;
+        float x2 = cx + (float) Math.cos(a) * radiusX * 0.91f;
+        float y2 = gaugeCy + (float) Math.sin(a) * radiusY * 0.91f;
+        gaugeTick.setColor(i % 3 == 0 ? 0xC94DE2F3 : 0x6845C7E8);
+        gaugeTick.setStrokeWidth(i % 3 == 0 ? dp(2.1f) : dp(1.5f));
         cv.drawLine(x1, y1, x2, y2, gaugeTick);
       }
 
       String value = currentSpeedText();
       speedPaint.setColor(0xFF64E7D7);
-      speedPaint.setTextSize(Math.min(dp(52f), h * 0.078f));
+      speedPaint.setTextSize(Math.min(dp(55f), h * 0.085f));
       speedPaint.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-      speedPaint.setShadowLayer(dp(7f), 0f, 0f, 0x8831D9E8);
-      cv.drawText(value, cx, h * 0.258f, speedPaint);
+      speedPaint.setShadowLayer(dp(9f), 0f, 0f, 0xAA31D9E8);
+      cv.drawText(value, cx, h * 0.275f, speedPaint);
       speedPaint.clearShadowLayer();
 
       unitPaint.setColor(0xFF42C7E9);
-      unitPaint.setTextSize(Math.min(dp(19f), h * 0.031f));
-      cv.drawText(speedUnitLabel(), cx, h * 0.298f, unitPaint);
+      unitPaint.setTextSize(Math.min(dp(22f), h * 0.036f));
+      cv.drawText(speedUnitLabel(), cx, h * 0.322f, unitPaint);
     }
 
     @Override protected void onDraw(Canvas cv) {
@@ -3628,11 +3595,10 @@ public class Home extends Activity {
       float activeMps = simMotionActive ? simSpeedMps : Math.max(0f, lastMps);
       boolean moving = activeMps > 0.05f;
       float cx = w * 0.5f;
-      // Ufuk daha yukarıda, yol ise aracın altına kadar geniş ve dolu görünür.
-      float horizonY = h * 0.405f;
-      float bottomY = h * 0.865f;
-      float topHalf = w * 0.135f;
-      float bottomHalf = w * 0.485f;
+      float horizonY = h * 0.425f;
+      float bottomY = h * 0.91f;
+      float topHalf = w * 0.115f;
+      float bottomHalf = w * 0.445f;
       float span = bottomY - horizonY;
       prepareShaders(w, h, cx, horizonY, bottomY);
 
