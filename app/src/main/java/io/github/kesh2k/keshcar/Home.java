@@ -646,7 +646,7 @@ public class Home extends Activity {
     carImg.setAlpha(1f);
     carImg.setScaleX(0.95f);
     carImg.setScaleY(0.95f);
-    carImg.setTranslationY(dp(62f));
+    carImg.setTranslationY(dp(20f));
     carImg.setElevation(dp(8));
     ColorMatrix crisp = new ColorMatrix(new float[]{
         1.06f, 0f, 0f, 0f, 4f,
@@ -657,7 +657,7 @@ public class Home extends Activity {
     carImg.setColorFilter(new ColorMatrixColorFilter(crisp));
     carImg.setOnLongClickListener(v -> { editCar(); return true; });
     FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
-    cl.bottomMargin = dp(0);
+    cl.bottomMargin = dp(24);
     stage.addView(carImg, cl);
     col.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
     showCarInfo();
@@ -3386,11 +3386,11 @@ public class Home extends Activity {
 
     final Paint roadFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint roadSheen = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint beamPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint centerDash = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint neonRailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint neonRailGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    // HUD (Neon Kemer ve Hız Göstergesi) Boyaları
     final Paint archPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint archGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint tickPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -3406,6 +3406,9 @@ public class Home extends Activity {
     final Paint fogPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     final Path roadPath = new Path();
+    final Path beamPath = new Path();
+    final RectF archRect = new RectF();
+    final RectF squircleRect = new RectF();
     final java.util.Random rng = new java.util.Random(42L);
 
     final float[] rx = new float[44];
@@ -3416,7 +3419,7 @@ public class Home extends Activity {
 
     float phase = 0f, speedMps = 0f;
     float cachedW = -1f, cachedH = -1f;
-    android.graphics.LinearGradient cachedAsphalt, cachedSheen, cachedFog, cachedNightGlow;
+    android.graphics.LinearGradient cachedAsphalt, cachedSheen, cachedFog, cachedNightGlow, cachedBeam;
     int weatherMode = FX_NONE;
     boolean headlightGlow = false;
     boolean frostyRoad = false;
@@ -3429,11 +3432,11 @@ public class Home extends Activity {
 
       roadFill.setStyle(Paint.Style.FILL);
       roadSheen.setStyle(Paint.Style.FILL);
+      beamPaint.setStyle(Paint.Style.FILL);
 
       centerDash.setStyle(Paint.Style.STROKE);
       centerDash.setStrokeCap(Paint.Cap.ROUND);
 
-      // Neon Raylar
       neonRailPaint.setStyle(Paint.Style.STROKE);
       neonRailPaint.setStrokeCap(Paint.Cap.ROUND);
       neonRailPaint.setColor(0xFF38BDF8);
@@ -3442,12 +3445,11 @@ public class Home extends Activity {
       neonRailGlow.setStyle(Paint.Style.STROKE);
       neonRailGlow.setStrokeCap(Paint.Cap.ROUND);
       neonRailGlow.setColor(0x5538BDF8);
-      neonRailGlow.setStrokeWidth(dp(12f));
+      neonRailGlow.setStrokeWidth(dp(11f));
 
-      // HUD (Kemer ve Gösterge)
       archPaint.setStyle(Paint.Style.STROKE);
       archPaint.setStrokeCap(Paint.Cap.ROUND);
-      archPaint.setColor(0x8038BDF8);
+      archPaint.setColor(0x997DD3FC);
       archPaint.setStrokeWidth(dp(2f));
 
       archGlowPaint.setStyle(Paint.Style.STROKE);
@@ -3457,24 +3459,24 @@ public class Home extends Activity {
 
       tickPaint.setStyle(Paint.Style.STROKE);
       tickPaint.setStrokeCap(Paint.Cap.ROUND);
-      tickPaint.setColor(0xFF38BDF8);
+      tickPaint.setColor(0xCC7DD3FC);
       tickPaint.setStrokeWidth(dp(2.5f));
 
       squircleBg.setStyle(Paint.Style.FILL);
-      squircleBg.setColor(0xF50B1120);
+      squircleBg.setColor(0xCC1E293B);
 
       squircleBorder.setStyle(Paint.Style.STROKE);
-      squircleBorder.setColor(0xFF38BDF8);
-      squircleBorder.setStrokeWidth(dp(3f));
+      squircleBorder.setColor(0xFF2DD4BF);
+      squircleBorder.setStrokeWidth(dp(4f));
 
-      speedTextPaint.setColor(0xFF38BDF8);
-      speedTextPaint.setTextSize(dp(42f));
+      speedTextPaint.setColor(0xFF2DD4BF);
+      speedTextPaint.setTextSize(dp(38f));
       speedTextPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
       speedTextPaint.setTextAlign(Paint.Align.CENTER);
 
-      kmhTextPaint.setColor(0xAA38BDF8);
-      kmhTextPaint.setTextSize(dp(14f));
-      kmhTextPaint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+      kmhTextPaint.setColor(0xFF38BDF8);
+      kmhTextPaint.setTextSize(dp(18f));
+      kmhTextPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
       kmhTextPaint.setTextAlign(Paint.Align.CENTER);
 
       rainPaint.setColor(0xB893C5FD);
@@ -3539,8 +3541,14 @@ public class Home extends Activity {
 
       cachedAsphalt = new android.graphics.LinearGradient(
           cx, topY, cx, botY,
-          new int[]{0x7A0F172A, 0xD6111827, 0xF7070B14},
-          new float[]{0f, 0.54f, 1f},
+          new int[]{0x551E293B, 0xA61E1B4B, 0xD9090D16},
+          new float[]{0f, 0.55f, 1f},
+          android.graphics.Shader.TileMode.CLAMP);
+
+      cachedBeam = new android.graphics.LinearGradient(
+          cx, topY, cx, botY,
+          new int[]{0x99E0F2FE, 0x557DD3FC, 0x1438BDF8},
+          new float[]{0f, 0.45f, 1f},
           android.graphics.Shader.TileMode.CLAMP);
 
       cachedSheen = new android.graphics.LinearGradient(
@@ -3567,10 +3575,10 @@ public class Home extends Activity {
       if (w <= 0 || h <= 0) return;
 
       float cx = w * 0.5f;
-      float topY = h * 0.25f;
-      float botY = h * 0.84f;
-      float topHalf = w * 0.14f;
-      float botHalf = w * 0.42f;
+      float topY = h * 0.34f;
+      float botY = h * 0.88f;
+      float topHalf = w * 0.10f;
+      float botHalf = w * 0.46f;
 
       ensureShaders(w, h, cx, topY, botY);
 
@@ -3582,7 +3590,17 @@ public class Home extends Activity {
       boolean drivingFast = effSpeed > 0.05f;
       boolean weatherAnim = weatherMode == FX_RAIN || weatherMode == FX_SNOW;
 
-      // --- YOL ÇİZİMİ ---
+      beamPath.reset();
+      beamPath.moveTo(cx - w * 0.28f, topY - dp(24f));
+      beamPath.lineTo(cx + w * 0.28f, topY - dp(24f));
+      beamPath.lineTo(cx + topHalf * 1.4f, topY + dp(8f));
+      beamPath.lineTo(cx + botHalf * 0.72f, botY);
+      beamPath.lineTo(cx - botHalf * 0.72f, botY);
+      beamPath.lineTo(cx - topHalf * 1.4f, topY + dp(8f));
+      beamPath.close();
+      beamPaint.setShader(cachedBeam);
+      cv.drawPath(beamPath, beamPaint);
+
       roadPath.reset();
       roadPath.moveTo(cx - topHalf, topY);
       roadPath.lineTo(cx + topHalf, topY);
@@ -3598,13 +3616,11 @@ public class Home extends Activity {
         cv.drawPath(roadPath, roadSheen);
       }
 
-      // --- NEON RAYLAR ---
       cv.drawLine(cx - topHalf, topY, cx - botHalf, botY, neonRailGlow);
       cv.drawLine(cx - topHalf, topY, cx - botHalf, botY, neonRailPaint);
       cv.drawLine(cx + topHalf, topY, cx + botHalf, botY, neonRailGlow);
       cv.drawLine(cx + topHalf, topY, cx + botHalf, botY, neonRailPaint);
 
-      // --- ORTA KESİKLİ ÇİZGİ ---
       cv.save();
       cv.clipPath(roadPath);
       int segs = 7;
@@ -3629,36 +3645,33 @@ public class Home extends Activity {
       }
       cv.restore();
 
-      // --- HUD: NEON KEMER VE HIZ GÖSTERGESİ ---
-      float archRadius = w * 0.38f;
-      float archCenterY = topY + dp(10f);
+      float archRadius = Math.min(w * 0.34f, h * 0.22f);
+      float archCenterY = h * 0.25f;
 
-      RectF archRect = new RectF(cx - archRadius, archCenterY - archRadius, cx + archRadius, archCenterY + archRadius);
+      archRect.set(cx - archRadius, archCenterY - archRadius, cx + archRadius, archCenterY + archRadius);
       cv.drawArc(archRect, 195f, 150f, false, archGlowPaint);
       cv.drawArc(archRect, 195f, 150f, false, archPaint);
 
-      for (int i = 0; i <= 20; i++) {
-        float angle = 200f + (i * 7f);
+      for (int i = 0; i <= 16; i++) {
+        float angle = 202f + (i * 8.5f);
         float rad = (float) Math.toRadians(angle);
-
         float startR = archRadius - dp(12f);
-        float endR = archRadius + dp(6f);
+        float endR = archRadius - dp(2f);
 
         float startX = cx + (float) Math.cos(rad) * startR;
         float startY = archCenterY + (float) Math.sin(rad) * startR;
         float endX = cx + (float) Math.cos(rad) * endR;
         float endY = archCenterY + (float) Math.sin(rad) * endR;
-
         cv.drawLine(startX, startY, endX, endY, tickPaint);
       }
 
-      String speedStr = horizonSpeedText().replace(" km/h", "").replace(" mph", "");
-      String unitStr = speedUnitLabel();
+      String speedStr = Home.this.horizonSpeedText().replace(" km/h", "").replace(" mph", "");
+      String unitStr = Home.this.speedUnitLabel();
 
-      float sqSize = dp(68f);
-      float sqRadius = dp(22f);
-      float sqTop = topY - sqSize * 0.7f;
-      RectF squircleRect = new RectF(cx - sqSize / 2, sqTop, cx + sqSize / 2, sqTop + sqSize);
+      float sqSize = dp(64f);
+      float sqRadius = dp(12f);
+      float sqTop = archCenterY - sqSize * 0.42f;
+      squircleRect.set(cx - sqSize * 0.5f, sqTop, cx + sqSize * 0.5f, sqTop + sqSize);
 
       cv.drawRoundRect(squircleRect, sqRadius, sqRadius, squircleBg);
       cv.drawRoundRect(squircleRect, sqRadius, sqRadius, squircleBorder);
@@ -3666,10 +3679,8 @@ public class Home extends Activity {
       speedTextPaint.getFontMetrics(speedFm);
       float textY = squircleRect.centerY() - (speedFm.ascent + speedFm.descent) / 2f;
       cv.drawText(speedStr, cx, textY, speedTextPaint);
+      cv.drawText(unitStr, cx, squircleRect.bottom + dp(24f), kmhTextPaint);
 
-      cv.drawText(unitStr, cx, squircleRect.bottom + dp(18f), kmhTextPaint);
-
-      // --- HAVA DURUMU EFEKTLERİ ---
       if (weatherMode == FX_FOG) {
         fogPaint.setShader(cachedFog);
         cv.drawRect(0f, 0f, w, h, fogPaint);
@@ -4193,8 +4204,6 @@ public class Home extends Activity {
                 pts.add(new GeoPoint(c.getDouble(1), c.getDouble(0)));
               }
             }
-            JSONObject legsArr = r0.optJSONArray("legs") != null && r0.optJSONArray("legs").length() > 0
-                ? r0.optJSONArray("legs").getJSONObject(0) : null;
             if (r0.optJSONArray("legs") != null) {
               for (int l = 0; l < r0.optJSONArray("legs").length(); l++) {
                 org.json.JSONArray stepsArr = r0.optJSONArray("legs").getJSONObject(l).optJSONArray("steps");
