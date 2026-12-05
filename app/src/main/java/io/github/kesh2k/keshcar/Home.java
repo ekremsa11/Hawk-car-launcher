@@ -701,12 +701,12 @@ public class Home extends Activity {
         final Bitmap b = BitmapFactory.decodeFile(f.getPath());
         ui.post(() -> {
           if (b != null) carImg.setImageBitmap(b);
-          else carImg.setImageResource(R.drawable.car_on);
+          else carImg.setImageDrawable(null);
         });
       }).start();
       return;
     }
-    carImg.setImageResource(R.drawable.car_on);
+    carImg.setImageDrawable(null);
   }
 
   void editCar() {
