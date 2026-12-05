@@ -3919,6 +3919,20 @@ public class Home extends Activity {
     h1.setTypeface(h1.getTypeface(), android.graphics.Typeface.BOLD);
     box.addView(h1);
 
+    TextView photoRoadTest = makeChipBtn(
+        "📸 FOTOĞRAFLI YOL TESTİ",
+        0xFF0F766E,
+        v -> startActivity(
+            new Intent(Home.this, RoadTestActivity.class)
+        )
+    );
+
+    LinearLayout.LayoutParams photoTestLp = new LinearLayout.LayoutParams(-1, dp(60));
+
+    photoTestLp.topMargin = dp(12);
+
+    box.addView(photoRoadTest, photoTestLp);
+
     LinearLayout rowS = new LinearLayout(this);
     rowS.setOrientation(LinearLayout.HORIZONTAL);
     LinearLayout.LayoutParams rsl = new LinearLayout.LayoutParams(-1, -2);
@@ -4718,120 +4732,6 @@ public class Home extends Activity {
     }
   };
 
-  void syncWeatherIconKind(String s) {
-    if (wIc == null) return;
-    int badgeStroke = 0xFFFBBF24;
-    int kind = Glyph.SUN;
-    if (s.contains("kar") || s.contains("snow") || s.contains("sleet")) {
-      kind = Glyph.SNOW;
-      badgeStroke = 0xFF7DD3FC;
-    } else if (s.contains("sis") || s.contains("fog") || s.contains("mist")
-        || s.contains("bulut") || s.contains("kapalı") || s.contains("cloud") || s.contains("overcast")) {
-      kind = Glyph.CLOUD;
-      badgeStroke = 0xFF94A3B8;
-    } else if (s.contains("yağmur") || s.contains("sağanak") || s.contains("çise") || s.contains("fırtına")
-        || s.contains("rain") || s.contains("drizzle") || s.contains("shower") || s.contains("thunder")) {
-      kind = Glyph.RAIN;
-      badgeStroke = 0xFF38BDF8;
-    }
-    wIc.kind = kind;
-    wIc.invalidateSelf();
-    if (weatherBg != null) {
-      weatherBg.setStroke(dp(1.5f), badgeStroke);
-    }
-    if (winterIconView != null) {
-      winterIconView.setBackground(circleBg(0xFF1E293B, badgeStroke));
-    }
-  }
-
-  void refreshIcingAlertStatus() {
-    String sub = wSub != null ? wSub.getText().toString() : "";
-    boolean icy = sub.contains("Karlı") || sub.contains("Sulu Kar") || sub.contains("Sisli");
-    if (weatherAlertView != null) {
-      if (icy) {
-        weatherAlertView.setText("DİKKAT BUZLANMA OLABİLİR");
-        weatherAlertView.setTextColor(0xFFFDE047);
-        weatherAlertView.setVisibility(View.VISIBLE);
-      } else {
-        weatherAlertView.setText("");
-        weatherAlertView.setVisibility(View.GONE);
-      }
-    } else if (icy) {
-      Toast.makeText(this, "DİKKAT BUZLANMA OLABİLİR", Toast.LENGTH_SHORT).show();
-    }
-  }
-
-  void persistWeatherSnapshot() {}
-
-  void restoreWeatherSnapshotIfNeeded() {}
-
-  GeoPoint getBestGpsOrMapPoint() {
-    if (lastLoc != null) return new GeoPoint(lastLoc);
-    if (map != null) return new GeoPoint(map.getMapCenter().getLatitude(), map.getMapCenter().getLongitude());
-    return new GeoPoint(39.908, 30.004);
-  }
-
-  String formatNavInstructionWithArrow(String rawInstruction) {
-    String txt = rawInstruction == null ? "" : rawInstruction.trim();
-    if (txt.isEmpty()) return "↑ Düz devam edin";
-    String low = txt.toLowerCase(Locale.ROOT);
-    if (low.startsWith("↰") || low.startsWith("↱") || low.startsWith("↩") || low.startsWith("⟳") || low.startsWith("↑")) return txt;
-    if (low.contains("sola")) return "↰ " + txt;
-    if (low.contains("sağa")) return "↱ " + txt;
-    if (low.contains("u dönüş")) return "↩ " + txt;
-    if (low.contains("kavşak")) return "⟳ " + txt;
-    return "↑ " + txt;
-  }
-
-  void speakNav(String msg, boolean force) {
-    if (!isNavVoiceEnabled()) return;
-    if (msg == null || msg.trim().isEmpty()) return;
-    long now = SystemClock.uptimeMillis();
-    if (!force && msg.equals(lastNavSpoken) && (now - lastNavVoiceMs) < 12000L) return;
-    if (!force && (now - lastNavVoiceMs) < 3200L) return;
-    lastNavSpoken = msg;
-    lastNavVoiceMs = now;
-    ensureNavTts();
-    if (navTts != null && navTtsReady) {
-      try { navTts.speak(msg, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nav_step"); } catch (Exception ignored) {}
-    }
-  }
-
-  boolean isNavVoiceEnabled() {
-    return getSharedPreferences("home", MODE_PRIVATE).getBoolean("nav_voice_enabled", true);
-  }
-
-  void syncNavVoiceToggleUi() {
-    if (navVoiceToggleTv != null) {
-      navVoiceToggleTv.setText(isNavVoiceEnabled() ? "🔊 Sesli AÇIK" : "🔇 Sesli KAPALI");
-      GradientDrawable bg = new GradientDrawable();
-      bg.setColor(isNavVoiceEnabled() ? 0xFF0369A1 : 0xFF334155);
-      bg.setCornerRadius(dp(14));
-      navVoiceToggleTv.setBackground(bg);
-    }
-  }
-
-  void toggleNavVoiceEnabled() {
-    boolean next = !isNavVoiceEnabled();
-    getSharedPreferences("home", MODE_PRIVATE).edit().putBoolean("nav_voice_enabled", next).apply();
-    syncNavVoiceToggleUi();
-    Toast.makeText(this, next ? "Sesli navigasyon açıldı" : "Sesli navigasyon kapatıldı", Toast.LENGTH_SHORT).show();
-  }
-
-  void ensureNavTts() {
-    if (navTts != null) return;
-    try {
-      navTts = new android.speech.tts.TextToSpeech(getApplicationContext(), status -> {
-        if (status == android.speech.tts.TextToSpeech.SUCCESS && navTts != null) {
-          try {
-            int res = navTts.setLanguage(new Locale("tr", "TR"));
-            navTtsReady = (res != android.speech.tts.TextToSpeech.LANG_MISSING_DATA && res != android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED);
-          } catch (Exception ignored) { navTtsReady = false; }
-        }
-      });
-    } catch (Exception ignored) { navTtsReady = false; }
-  }
-
   static class NavStep {
     final GeoPoint loc;
     final String instruction;
@@ -4841,6 +4741,191 @@ public class Home extends Activity {
       this.loc = loc;
       this.instruction = instruction;
       this.distanceMeters = distanceMeters;
+    }
+  }
+
+  GeoPoint getBestGpsOrMapPoint() {
+    if (lastLoc != null && (Math.abs(lastLoc.getLatitude()) > 0.0001 || Math.abs(lastLoc.getLongitude()) > 0.0001)) {
+      return new GeoPoint(lastLoc.getLatitude(), lastLoc.getLongitude());
+    }
+    try {
+      LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+      if (lm != null && checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+        Location g = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+        if (g == null) g = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+        if (g != null && (Math.abs(g.getLatitude()) > 0.0001 || Math.abs(g.getLongitude()) > 0.0001)) {
+          return new GeoPoint(g.getLatitude(), g.getLongitude());
+        }
+      }
+    } catch (Exception ignored) {}
+    if (map != null && map.getMapCenter() != null) {
+      double lat = map.getMapCenter().getLatitude(), lon = map.getMapCenter().getLongitude();
+      if (Math.abs(lat - 20.0) > 0.5 || Math.abs(lon) > 0.5) return new GeoPoint(lat, lon);
+    }
+    return new GeoPoint(39.9756, 30.0360);
+  }
+
+  void ensureNavTts() {
+    if (navTts != null) return;
+    try {
+      navTts = new android.speech.tts.TextToSpeech(this, status -> {
+        if (status == android.speech.tts.TextToSpeech.SUCCESS && navTts != null) {
+          navTts.setLanguage(new Locale("tr", "TR"));
+          navTtsReady = true;
+        }
+      });
+    } catch (Exception ignored) {}
+  }
+
+  boolean isNavVoiceEnabled() {
+    return getSharedPreferences("home", MODE_PRIVATE).getBoolean("nav_voice_on", true);
+  }
+
+  void setNavVoiceEnabled(boolean enabled) {
+    getSharedPreferences("home", MODE_PRIVATE).edit().putBoolean("nav_voice_on", enabled).apply();
+    syncNavVoiceToggleUi();
+    if (!enabled && navTts != null) {
+      try { navTts.stop(); } catch (Exception ignored) {}
+    }
+    Toast.makeText(this, enabled ? "Sesli navigasyon açık" : "Sesli navigasyon kapalı", Toast.LENGTH_SHORT).show();
+  }
+
+  void toggleNavVoiceEnabled() {
+    setNavVoiceEnabled(!isNavVoiceEnabled());
+  }
+
+  void syncNavVoiceToggleUi() {
+    if (navVoiceToggleTv == null) return;
+    boolean on = isNavVoiceEnabled();
+    navVoiceToggleTv.setText(on ? "🔊 Ses Açık" : "🔇 Ses Kapalı");
+    GradientDrawable bg = new GradientDrawable();
+    bg.setColor(on ? 0xFF0369A1 : 0xFF334155);
+    bg.setCornerRadius(dp(14));
+    navVoiceToggleTv.setBackground(bg);
+  }
+
+  void speakNav(String text, boolean force) {
+    if (text == null || text.trim().isEmpty()) return;
+    if (!isNavVoiceEnabled()) return;
+    long now = SystemClock.uptimeMillis();
+    if (!force && text.equals(lastNavSpoken) && now - lastNavVoiceMs < 12000L) return;
+    lastNavSpoken = text;
+    lastNavVoiceMs = now;
+    ensureNavTts();
+    if (navTts != null && navTtsReady) {
+      try { navTts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nav_" + now); } catch (Exception ignored) {}
+    }
+  }
+
+  String formatNavInstructionWithArrow(String raw) {
+    if (raw == null) return "↑ İlerleyin";
+    String low = raw.toLowerCase(Locale.ROOT);
+    if (low.contains("sola")) return "↰ " + raw;
+    if (low.contains("sağa")) return "↱ " + raw;
+    if (low.contains("u dönüş")) return "↶ " + raw;
+    if (low.contains("kavşak")) return "⟳ " + raw;
+    if (low.contains("varın") || low.contains("hedef")) return "🏁 " + raw;
+    return "↑ " + raw;
+  }
+
+  void syncWeatherIconKind(String condLower) {
+    if (wIc == null) return;
+    if (condLower.contains("kar") || condLower.contains("snow")) wIc.kind = Glyph.SNOW;
+    else if (condLower.contains("yağmur") || condLower.contains("rain") || condLower.contains("sağanak") || condLower.contains("çise")) wIc.kind = Glyph.RAIN;
+    else if (condLower.contains("açık") || condLower.contains("güneş") || condLower.contains("clear") || condLower.contains("sun")) wIc.kind = Glyph.SUN;
+    else wIc.kind = Glyph.CLOUD;
+    wIc.invalidateSelf();
+  }
+
+  void restoreWeatherSnapshotIfNeeded() {
+    lastWeatherFetchMs = 0L;
+    lastWeatherAt = 0L;
+    maybeWeather();
+  }
+
+  void refreshIcingAlertStatus() {
+    int tempC = parseTempFromWeatherTextView();
+    String cond = wSub != null && wSub.getText() != null ? wSub.getText().toString().toLowerCase(Locale.ROOT) : "";
+    boolean icy = tempC <= 1 || cond.contains("kar") || cond.contains("snow") || cond.contains("buz") || cond.contains("don") || cond.contains("sis");
+    if (roadView != null) {
+      roadView.setFrostyRoad(icy);
+      roadView.invalidate();
+    }
+    if (photoRoadOverlay != null) photoRoadOverlay.invalidate();
+    if (wVal != null) {
+      wVal.setTextColor(icy ? 0xFF7DD3FC : 0xFFF8FAFC);
+    }
+    if (wSub != null) {
+      wSub.setTextColor(icy ? 0xFFBAE6FD : 0xFF94A3B8);
+    }
+    ensureWinterHazardWidgetsOnMap();
+    if (winterIconView != null) {
+      winterIconView.setVisibility(icy ? View.VISIBLE : View.GONE);
+    }
+    if (weatherAlertView != null) {
+      if (icy) {
+        String alertMsg = (tempC <= 0)
+            ? String.format(Locale.getDefault(), "❄️ BUZLANMA RİSKİ (%d°C) — Yol kaygan olabilir!", tempC)
+            : "❄️ DÜŞÜK SICAKLIK / KIS UYARISI — Dikkatli sürün";
+        weatherAlertView.setText(alertMsg);
+        weatherAlertView.setVisibility(View.VISIBLE);
+      } else {
+        weatherAlertView.setVisibility(View.GONE);
+      }
+    }
+  }
+
+  int parseTempFromWeatherTextView() {
+    if (wVal == null || wVal.getText() == null) return 99;
+    String s = wVal.getText().toString();
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(-?\\d+)\\s*°").matcher(s);
+    if (m.find()) {
+      try { return Integer.parseInt(m.group(1)); } catch (Exception ignored) {}
+    }
+    return 99;
+  }
+
+  void ensureWinterHazardWidgetsOnMap() {
+    if (map == null || !(map.getParent() instanceof FrameLayout)) return;
+    FrameLayout parent = (FrameLayout) map.getParent();
+    if (winterIconView == null) {
+      winterIconView = new TextView(this);
+      winterIconView.setText("❄️");
+      winterIconView.setTextSize(28);
+      winterIconView.setGravity(Gravity.CENTER);
+      winterIconView.setPadding(dp(10), dp(6), dp(10), dp(6));
+      winterIconView.setVisibility(View.GONE);
+      GradientDrawable bg = new GradientDrawable();
+      bg.setColor(0xD9082F49);
+      bg.setCornerRadius(dp(16));
+      bg.setStroke(dp(2), 0xFF7DD3FC);
+      winterIconView.setBackground(bg);
+      winterIconView.setElevation(dp(7));
+      FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2);
+      lp.gravity = Gravity.TOP | Gravity.END;
+      lp.topMargin = dp(124);
+      lp.rightMargin = dp(16);
+      parent.addView(winterIconView, lp);
+      winterIconView.setOnClickListener(v -> Toast.makeText(this, "Kış / buzlanma uyarısı aktif", Toast.LENGTH_SHORT).show());
+    }
+    if (weatherAlertView == null) {
+      weatherAlertView = new TextView(this);
+      weatherAlertView.setTextColor(0xFFFFFFFF);
+      weatherAlertView.setTextSize(17);
+      weatherAlertView.setTypeface(weatherAlertView.getTypeface(), android.graphics.Typeface.BOLD);
+      weatherAlertView.setGravity(Gravity.CENTER);
+      weatherAlertView.setPadding(dp(18), dp(10), dp(18), dp(10));
+      weatherAlertView.setVisibility(View.GONE);
+      GradientDrawable abg = new GradientDrawable();
+      abg.setColor(0xE67F1D1D);
+      abg.setCornerRadius(dp(16));
+      abg.setStroke(dp(2), 0xFFFCA5A5);
+      weatherAlertView.setBackground(abg);
+      weatherAlertView.setElevation(dp(8));
+      FrameLayout.LayoutParams alp = new FrameLayout.LayoutParams(-2, -2);
+      alp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+      alp.bottomMargin = dp(96);
+      parent.addView(weatherAlertView, alp);
     }
   }
 }
