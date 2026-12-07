@@ -558,19 +558,15 @@ public class Home extends Activity {
     FrameLayout carRoot = new FrameLayout(this);
     carRoot.setBackgroundColor(0xFF0A0F1C);
 
-    // --- YOL VE MANZARA ÇİZİMİ ---
     roadView = new RoadMotionView(this);
     roadView.setVisibility(View.INVISIBLE);
     carRoot.addView(roadView, new FrameLayout.LayoutParams(-1, -1));
 
-    // --- ANA İÇERİK KATMANI ---
     LinearLayout col = new LinearLayout(this);
     col.setOrientation(LinearLayout.VERTICAL);
-    // Padding'i üstten biraz azalttık ki başlık daha yukarıda dursun
     col.setPadding(dp(20), dp(16), dp(20), dp(0));
     carRoot.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
-    // --- ÜST BAŞLIK VE BUTONLAR ---
     RelativeLayout topBar = new RelativeLayout(this);
     LinearLayout.LayoutParams topBarParams = new LinearLayout.LayoutParams(-1, -2);
     topBarParams.bottomMargin = dp(10);
@@ -596,18 +592,12 @@ public class Home extends Activity {
     infoParams.addRule(RelativeLayout.CENTER_VERTICAL);
     topBar.addView(infoLayout, infoParams);
 
-    // Sağ Butonlar (Daha şık ve kompakt)
     LinearLayout btnLayout = new LinearLayout(this);
     btnLayout.setOrientation(LinearLayout.HORIZONTAL);
     btnLayout.setGravity(Gravity.CENTER_VERTICAL);
 
-    // Düzenle butonu
     btnLayout.addView(createPillButton("Düzenle", 0xFF4B5563, v -> editCar()));
-
-    // Test Menüsü butonu -> Aynı zamanda Gece/Gündüz modunu değiştirir
-    btnLayout.addView(createPillButton("Test Menüsü", 0xFF0284C7, v -> toggleNightMode()));
-
-    // Sıfırla butonu
+    btnLayout.addView(createPillButton("Test Menüsü", 0xFF0284C7, v -> openSimulationTestMenu()));
     btnLayout.addView(createPillButton("Sıfırla", 0xFFB91C1C, v -> confirmResetTripData()));
 
     RelativeLayout.LayoutParams btnParams = new RelativeLayout.LayoutParams(-2, -2);
@@ -615,11 +605,9 @@ public class Home extends Activity {
     btnParams.addRule(RelativeLayout.CENTER_VERTICAL);
     topBar.addView(btnLayout, btnParams);
 
-    // --- ORTA ALAN (Araç ve Hız Göstergesi) ---
     FrameLayout stage = new FrameLayout(this);
     col.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-    // 1. Hız Göstergesi
     speedPill = new TextView(this);
     speedPill.setId(View.generateViewId());
     speedPill.setText("0 km/h");
@@ -640,7 +628,6 @@ public class Home extends Activity {
     speedParams.topMargin = dp(20);
     stage.addView(speedPill, speedParams);
 
-    // 2. Araç Gölgesi (Yumuşak Oval)
     View shadow = new View(this) {
       final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
       @Override protected void onDraw(Canvas c) {
@@ -655,7 +642,6 @@ public class Home extends Activity {
     shadowParams.bottomMargin = dp(25);
     stage.addView(shadow, shadowParams);
 
-    // 3. Araç Görseli (Tam Yola Oturdu)
     carImg = new ImageView(this);
     carImg.setAdjustViewBounds(true);
     carImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -676,13 +662,12 @@ public class Home extends Activity {
 
     FrameLayout.LayoutParams carParams = new FrameLayout.LayoutParams(-1, -2);
     carParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-    carParams.bottomMargin = dp(10); // Yola tam basması için
+    carParams.bottomMargin = dp(10);
     stage.addView(carImg, carParams);
 
     showCarInfo();
     loadCarImage();
 
-    // --- ALT İSTATİSTİK PANELLERİ ---
     LinearLayout bottomStats = new LinearLayout(this);
     bottomStats.setOrientation(LinearLayout.HORIZONTAL);
     bottomStats.setWeightSum(4f);
@@ -722,14 +707,12 @@ public class Home extends Activity {
     Toast.makeText(this, isNightMode ? "Gece Modu Aktif" : "Gündüz Modu Aktif", Toast.LENGTH_SHORT).show();
   }
 
-  // --- Butonları Daha Şık Yapan Yardımcı Metot ---
   private TextView createPillButton(String text, int color, View.OnClickListener listener) {
     TextView btn = new TextView(this);
     btn.setText(text);
     btn.setTextColor(0xFFFFFFFF);
-    btn.setTextSize(11f); // Yazıyı biraz küçülttük
+    btn.setTextSize(11f);
     btn.setGravity(Gravity.CENTER);
-    // Padding'i azaltarak daha kompakt hale getirdik
     btn.setPadding(dp(14), dp(6), dp(14), dp(6));
 
     GradientDrawable bg = new GradientDrawable();
@@ -738,14 +721,13 @@ public class Home extends Activity {
     btn.setBackground(bg);
 
     LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
-    params.setMargins(dp(6), 0, 0, 0); // Butonlar arası boşluğu azalttık
+    params.setMargins(dp(6), 0, 0, 0);
     btn.setLayoutParams(params);
     press(btn);
     btn.setOnClickListener(listener);
     return btn;
   }
 
-  // --- İstatistik Kutuları ---
   private TextView createStatBox(LinearLayout parent, String value, String title) {
     LinearLayout box = new LinearLayout(this);
     box.setOrientation(LinearLayout.VERTICAL);
@@ -3733,7 +3715,14 @@ public class Home extends Activity {
 
     box.addView(rowS, rsl);
 
-    TextView bNight = makeChipBtn(isNightMode ? "☀️ Gündüz Moduna Geç" : "🌙 Gece Moduna Geç", 0xFF312E81, v -> toggleNightMode());
+    final TextView[] bNightRef = new TextView[1];
+    TextView bNight = makeChipBtn(isNightMode ? "☀️ Gündüz Moduna Geç" : "🌙 Gece Moduna Geç", 0xFF312E81, v -> {
+      toggleNightMode();
+      if (bNightRef[0] != null) {
+        bNightRef[0].setText(isNightMode ? "☀️ Gündüz Moduna Geç" : "🌙 Gece Moduna Geç");
+      }
+    });
+    bNightRef[0] = bNight;
     LinearLayout.LayoutParams bnl = new LinearLayout.LayoutParams(-1, dp(58));
     bnl.topMargin = dp(10);
     box.addView(bNight, bnl);
