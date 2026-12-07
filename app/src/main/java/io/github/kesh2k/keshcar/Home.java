@@ -21,7 +21,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Point;
 import android.graphics.RadialGradient;
-import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -557,19 +556,25 @@ public class Home extends Activity {
   View buildCar() {
     FrameLayout carRoot = new FrameLayout(this);
     carRoot.setBackgroundColor(0xFF0A0F1C);
+    carRoot.setClipChildren(false);
 
+    // --- YOL VE MANZARA ÇİZİMİ ---
     roadView = new RoadMotionView(this);
     roadView.setVisibility(View.INVISIBLE);
     carRoot.addView(roadView, new FrameLayout.LayoutParams(-1, -1));
 
+    // --- ANA İÇERİK KATMANI ---
     LinearLayout col = new LinearLayout(this);
     col.setOrientation(LinearLayout.VERTICAL);
-    col.setPadding(dp(20), dp(16), dp(20), dp(0));
+    col.setPadding(dp(20), dp(0), dp(20), dp(0));
+    col.setClipChildren(false);
     carRoot.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
+    // --- ÜST BAŞLIK VE BUTONLAR ---
     RelativeLayout topBar = new RelativeLayout(this);
     LinearLayout.LayoutParams topBarParams = new LinearLayout.LayoutParams(-1, -2);
-    topBarParams.bottomMargin = dp(10);
+    topBarParams.topMargin = dp(-10);
+    topBarParams.bottomMargin = dp(0);
     col.addView(topBar, topBarParams);
 
     LinearLayout infoLayout = new LinearLayout(this);
@@ -592,6 +597,7 @@ public class Home extends Activity {
     infoParams.addRule(RelativeLayout.CENTER_VERTICAL);
     topBar.addView(infoLayout, infoParams);
 
+    // Sağ Butonlar
     LinearLayout btnLayout = new LinearLayout(this);
     btnLayout.setOrientation(LinearLayout.HORIZONTAL);
     btnLayout.setGravity(Gravity.CENTER_VERTICAL);
@@ -605,11 +611,13 @@ public class Home extends Activity {
     btnParams.addRule(RelativeLayout.CENTER_VERTICAL);
     topBar.addView(btnLayout, btnParams);
 
+    // --- ORTA ALAN (Araç ve Hız Göstergesi) ---
     FrameLayout stage = new FrameLayout(this);
+    stage.setClipChildren(false);
     col.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1f));
 
+    // 1. Hız Göstergesi
     speedPill = new TextView(this);
-    speedPill.setId(View.generateViewId());
     speedPill.setText("0 km/h");
     speedPill.setTextColor(0xFFFFFFFF);
     speedPill.setTextSize(16f);
@@ -625,9 +633,10 @@ public class Home extends Activity {
 
     FrameLayout.LayoutParams speedParams = new FrameLayout.LayoutParams(-2, -2);
     speedParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-    speedParams.topMargin = dp(20);
+    speedParams.topMargin = dp(10);
     stage.addView(speedPill, speedParams);
 
+    // 2. Araç Gölgesi
     View shadow = new View(this) {
       final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
       @Override protected void onDraw(Canvas c) {
@@ -637,19 +646,20 @@ public class Home extends Activity {
       }
     };
 
-    FrameLayout.LayoutParams shadowParams = new FrameLayout.LayoutParams(dp(240), dp(40));
+    FrameLayout.LayoutParams shadowParams = new FrameLayout.LayoutParams(dp(260), dp(50));
     shadowParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-    shadowParams.bottomMargin = dp(25);
+    shadowParams.bottomMargin = dp(0);
+    shadow.setTranslationY(dp(60));
     stage.addView(shadow, shadowParams);
 
+    // 3. Araç Görseli (YERE ÇAKILDI)
     carImg = new ImageView(this);
     carImg.setAdjustViewBounds(true);
     carImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
     carImg.setAlpha(1f);
 
-    carImg.setScaleX(0.85f);
-    carImg.setScaleY(0.85f);
-    carImg.setElevation(dp(8));
+    carImg.setScaleX(0.90f);
+    carImg.setScaleY(0.90f);
 
     ColorMatrix crisp = new ColorMatrix(new float[]{
         1.06f, 0f, 0f, 0f, 4f,
@@ -662,12 +672,15 @@ public class Home extends Activity {
 
     FrameLayout.LayoutParams carParams = new FrameLayout.LayoutParams(-1, -2);
     carParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-    carParams.bottomMargin = dp(10);
+    carParams.bottomMargin = dp(0);
+    carImg.setTranslationY(dp(60));
+
     stage.addView(carImg, carParams);
 
     showCarInfo();
     loadCarImage();
 
+    // --- ALT İSTATİSTİK PANELLERİ ---
     LinearLayout bottomStats = new LinearLayout(this);
     bottomStats.setOrientation(LinearLayout.HORIZONTAL);
     bottomStats.setWeightSum(4f);
@@ -696,15 +709,11 @@ public class Home extends Activity {
   }
 
   // =========================================================================
-  // 2. GECE/GÜNDÜZ GEÇİŞİ METODU
+  // 2. GECE/GÜNDÜZ GEÇİŞ METODU
   // =========================================================================
   public void toggleNightMode() {
     isNightMode = !isNightMode;
-    if (roadView != null) {
-      roadView.setHeadlightGlow(isNightMode || isNight());
-      roadView.invalidate();
-    }
-    Toast.makeText(this, isNightMode ? "Gece Modu Aktif" : "Gündüz Modu Aktif", Toast.LENGTH_SHORT).show();
+    recreate();
   }
 
   private TextView createPillButton(String text, int color, View.OnClickListener listener) {
@@ -723,7 +732,6 @@ public class Home extends Activity {
     LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
     params.setMargins(dp(6), 0, 0, 0);
     btn.setLayoutParams(params);
-    press(btn);
     btn.setOnClickListener(listener);
     return btn;
   }
@@ -787,7 +795,7 @@ public class Home extends Activity {
   }
 
   // =========================================================================
-  // 4. GÖRSEL YÜKLEME VE PLAKA
+  // 4. GÖRSEL YÜKLEME VE PLAKA (16 ALJ 169)
   // =========================================================================
   void showCarInfo() {
     android.content.SharedPreferences sp = getSharedPreferences("home", MODE_PRIVATE);
@@ -1011,14 +1019,14 @@ public class Home extends Activity {
     try {
       BitmapFactory.Options o = new BitmapFactory.Options();
       o.inJustDecodeBounds = true;
-      try (InputStream in = getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(in, new Rect(), o); }
+      try (InputStream in = getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(in, new android.graphics.Rect(), o); }
       if (o.outWidth <= 0 || o.outHeight <= 0) return false;
       int sample = 1;
       while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= 1200) sample *= 2;
       BitmapFactory.Options o2 = new BitmapFactory.Options();
       o2.inSampleSize = sample;
       Bitmap b;
-      try (InputStream in = getContentResolver().openInputStream(uri)) { b = BitmapFactory.decodeStream(in, new Rect(), o2); }
+      try (InputStream in = getContentResolver().openInputStream(uri)) { b = BitmapFactory.decodeStream(in, new android.graphics.Rect(), o2); }
       if (b == null) return false;
       int rot = 0;
       try (InputStream in = getContentResolver().openInputStream(uri)) {
@@ -1924,7 +1932,7 @@ public class Home extends Activity {
 
   class AreaFrame extends View {
     final Paint dim = new Paint(), line = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Rect r = new Rect();
+    final android.graphics.Rect r = new android.graphics.Rect();
     AreaFrame(Context c) {
       super(c);
       dim.setColor(0x8C000000);
@@ -1932,12 +1940,12 @@ public class Home extends Activity {
       line.setStyle(Paint.Style.STROKE);
       line.setStrokeWidth(dp(3));
     }
-    Rect hole() {
+    android.graphics.Rect hole() {
       r.set(dp(30), dp(88), getWidth() - dp(30), getHeight() - dp(150));
       return r;
     }
     @Override protected void onDraw(Canvas c) {
-      Rect h = hole();
+      android.graphics.Rect h = hole();
       int w = getWidth(), ht = getHeight();
       c.drawRect(0, 0, w, h.top, dim);
       c.drawRect(0, h.bottom, w, ht, dim);
@@ -2087,7 +2095,7 @@ public class Home extends Activity {
   }
 
   BoundingBox areaBounds() {
-    Rect h = areaFrame.hole();
+    android.graphics.Rect h = areaFrame.hole();
     org.osmdroid.api.IGeoPoint a = map.getProjection().fromPixels(h.left, h.top), b = map.getProjection().fromPixels(h.right, h.bottom);
     return new BoundingBox(a.getLatitude(), b.getLongitude(), b.getLatitude(), a.getLongitude());
   }
@@ -3434,7 +3442,7 @@ public class Home extends Activity {
   }
 
   // =========================================================================
-  // 3. YOL ÇİZİMİ (RoadMotionView)
+  // 3. YOL ÇİZİMİ (RoadMotionView) - Gece/Gündüz Destekli
   // =========================================================================
   class RoadMotionView extends View {
     static final int FX_NONE = 0;
@@ -3442,72 +3450,30 @@ public class Home extends Activity {
     static final int FX_SNOW = 2;
     static final int FX_FOG = 3;
 
-    private final Paint skyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint grassPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint roadPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint skyPaint = new Paint();
+    private final Paint grassPaint = new Paint();
+    private final Paint roadPaint = new Paint();
     private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint fogPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint cityPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint windowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint rainPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint snowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint snowHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint nightGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint fogPaint = new Paint();
+    private final Paint cityPaint = new Paint();
+    private final Paint windowPaint = new Paint();
+    private final Random random = new Random(108L);
+    private final Path road = new Path();
 
-    private final Path roadPath = new Path();
-    private final Random random = new Random();
-    private final float[] rx = new float[44];
-    private final float[] ry = new float[44];
-    private final float[] rspeed = new float[44];
-    private final float[] rsize = new float[44];
-    private final float[] rphase = new float[44];
-
-    private float dashOffset = 0f;
     private float speedMps = 0f;
-    private float cachedW = -1f, cachedH = -1f;
-    private boolean cachedNight = false;
-    private LinearGradient cachedSky, cachedFog, cachedNightGlow;
     private int weatherMode = FX_NONE;
     private boolean headlightGlow = false;
     private boolean frostyRoad = false;
-    private long lastFrame = 0L;
 
     public RoadMotionView(Context context) {
       super(context);
-      setClickable(false);
-      setFocusable(false);
       setLayerType(LAYER_TYPE_HARDWARE, null);
       linePaint.setStyle(Paint.Style.FILL_AND_STROKE);
       windowPaint.setColor(0xFFFFD700);
-
-      rainPaint.setColor(0xB893C5FD);
-      rainPaint.setStyle(Paint.Style.STROKE);
-      rainPaint.setStrokeCap(Paint.Cap.ROUND);
-
-      snowPaint.setColor(0xF2F8FAFC);
-      snowPaint.setStyle(Paint.Style.FILL);
-      snowHaloPaint.setColor(0x33BAE6FD);
-      snowHaloPaint.setStyle(Paint.Style.FILL);
-
-      fogPaint.setStyle(Paint.Style.FILL);
-      nightGlowPaint.setStyle(Paint.Style.FILL);
-
-      for (int i = 0; i < rx.length; i++) {
-        rx[i] = random.nextFloat();
-        ry[i] = random.nextFloat();
-        rspeed[i] = 0.72f + random.nextFloat() * 0.76f;
-        rsize[i] = 0.75f + random.nextFloat() * 0.85f;
-        rphase[i] = random.nextFloat() * 6.2831853f;
-      }
-    }
-
-    @Override public boolean dispatchTouchEvent(MotionEvent ev) {
-      return false;
     }
 
     void setSpeedMps(float mps) {
       speedMps = Math.max(0f, Math.min(61.1f, mps));
-      lastFrame = SystemClock.uptimeMillis();
       invalidate();
     }
 
@@ -3527,20 +3493,7 @@ public class Home extends Activity {
 
     void setWeatherMode(int mode) {
       weatherMode = mode;
-      lastFrame = SystemClock.uptimeMillis();
       invalidate();
-    }
-
-    private void ensureGradients(float w, float h, float horizonY, boolean night, int fogColor) {
-      if (w == cachedW && h == cachedH && night == cachedNight && cachedSky != null) return;
-      cachedW = w;
-      cachedH = h;
-      cachedNight = night;
-      int skyTopColor = night ? 0xFF0B132B : 0xFF7A8B9B;
-      int skyBottomColor = night ? 0xFF1C2541 : 0xFFC9D6DF;
-      cachedSky = new LinearGradient(0, 0, 0, horizonY, skyTopColor, skyBottomColor, Shader.TileMode.CLAMP);
-      cachedFog = new LinearGradient(0, horizonY - 50, 0, horizonY + 100, 0x00FFFFFF, fogColor, Shader.TileMode.CLAMP);
-      cachedNightGlow = new LinearGradient(0, 0, 0, h, new int[]{0x1838BDF8, 0x00000000, 0x2238BDF8}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
     }
 
     @Override
@@ -3548,43 +3501,34 @@ public class Home extends Activity {
       super.onDraw(canvas);
       float w = getWidth();
       float h = getHeight();
-      if (w <= 0 || h <= 0) return;
-
       float horizonY = h * 0.35f;
       float centerX = w / 2f;
-      boolean night = isNightMode || isNight();
 
-      long now = SystemClock.uptimeMillis();
-      float dt = lastFrame > 0L ? Math.min(0.05f, (now - lastFrame) / 1000f) : 0.016f;
-      lastFrame = now;
+      int skyTopColor = isNightMode ? 0xFF0B132B : 0xFF7A8B9B;
+      int skyBottomColor = isNightMode ? 0xFF1C2541 : 0xFFC9D6DF;
+      int grassColor = isNightMode ? 0xFF0F1A12 : 0xFF3A5F42;
+      int roadColor = isNightMode ? 0xFF0A0A0A : 0xFF2A3036;
+      int cityColor = isNightMode ? 0xFF151B29 : 0xFF7A8B99;
+      int fogColor = isNightMode ? 0xAA050A15 : 0xAAD1D8E0;
 
-      float effSpeed = speedMps > 0.05f ? speedMps : 0f;
-      boolean drivingFast = effSpeed > 0.05f;
-      boolean weatherAnim = weatherMode == FX_RAIN || weatherMode == FX_SNOW;
-
-      int grassColor = night ? 0xFF0F1A12 : 0xFF3A5F42;
-      int roadColor = night ? 0xFF0A0A0A : 0xFF2A3036;
-      int cityColor = night ? 0xFF151B29 : 0xFF7A8B99;
-      int fogColor = night ? 0xAA050A15 : 0xAAD1D8E0;
-
-      ensureGradients(w, h, horizonY, night, fogColor);
-
-      skyPaint.setShader(cachedSky);
+      skyPaint.setShader(new LinearGradient(0, 0, 0, horizonY,
+          skyTopColor, skyBottomColor, Shader.TileMode.CLAMP));
       canvas.drawRect(0, 0, w, horizonY, skyPaint);
 
+      random.setSeed(108L);
       cityPaint.setColor(cityColor);
-      Random bRng = new Random(108L);
       for (int i = 0; i < 15; i++) {
-        float bw = w * 0.05f + bRng.nextInt(30);
-        float bh = h * 0.04f + bRng.nextInt(50);
+        float bw = w * 0.05f + random.nextInt(30);
+        float bh = h * 0.04f + random.nextInt(50);
         float bx = centerX - (w * 0.4f) + (i * w * 0.06f);
         canvas.drawRect(bx, horizonY - bh, bx + bw, horizonY, cityPaint);
 
-        if (night) {
+        if (isNightMode) {
           for (int j = 0; j < 5; j++) {
-            if (bRng.nextBoolean()) {
-              float wx = bx + 5 + bRng.nextInt((int) Math.max(1, bw - 10));
-              float wy = horizonY - bh + 10 + bRng.nextInt((int) Math.max(1, bh - 20));
+            boolean lit = random.nextBoolean();
+            float wx = bx + 5 + random.nextInt((int) Math.max(1, bw - 10));
+            float wy = horizonY - bh + 10 + random.nextInt((int) Math.max(1, bh - 20));
+            if (lit) {
               canvas.drawRect(wx, wy, wx + 3, wy + 5, windowPaint);
             }
           }
@@ -3597,81 +3541,33 @@ public class Home extends Activity {
       roadPaint.setColor(roadColor);
       float roadTopWidth = w * 0.02f;
       float roadBottomWidth = w * 1.1f;
-      roadPath.reset();
-      roadPath.moveTo(centerX - roadTopWidth / 2, horizonY);
-      roadPath.lineTo(centerX + roadTopWidth / 2, horizonY);
-      roadPath.lineTo(centerX + roadBottomWidth / 2, h);
-      roadPath.lineTo(centerX - roadBottomWidth / 2, h);
-      roadPath.close();
-      canvas.drawPath(roadPath, roadPaint);
+      road.reset();
+      road.moveTo(centerX - roadTopWidth / 2, horizonY);
+      road.lineTo(centerX + roadTopWidth / 2, horizonY);
+      road.lineTo(centerX + roadBottomWidth / 2, h);
+      road.lineTo(centerX - roadBottomWidth / 2, h);
+      road.close();
+      canvas.drawPath(road, roadPaint);
 
-      linePaint.setColor(frostyRoad || weatherMode == FX_SNOW ? 0xFFE0F2FE : (night ? 0xFFFFFFFF : 0xFFE0E0E0));
+      linePaint.setColor(isNightMode ? 0xFFFFFFFF : 0xFFE0E0E0);
 
       linePaint.setStrokeWidth(3f);
       canvas.drawLine(centerX - roadTopWidth / 2, horizonY, centerX - roadBottomWidth / 2, h, linePaint);
       canvas.drawLine(centerX + roadTopWidth / 2, horizonY, centerX + roadBottomWidth / 2, h, linePaint);
 
       float totalDist = h - horizonY;
-      float scroll = drivingFast ? (dashOffset % 70f) : 0f;
-      for (float y = horizonY + scroll; y < h; y += 60f) {
-        float progress = Math.max(0f, Math.min(1f, (y - horizonY) / totalDist));
-        float startY = Math.max(horizonY, y);
-        float endY = Math.min(h, y + (progress * 60f));
-        if (endY <= startY) continue;
+      for (float y = horizonY; y < h; y += 60f) {
+        float progress = (y - horizonY) / totalDist;
+        float startY = y;
+        float endY = y + (progress * 60f);
         linePaint.setStrokeWidth(2f + (progress * 10f));
         canvas.drawLine(centerX, startY, centerX, endY, linePaint);
         y += (progress * 40f);
       }
 
-      fogPaint.setShader(cachedFog);
+      fogPaint.setShader(new LinearGradient(0, horizonY - 50, 0, horizonY + 100,
+          0x00FFFFFF, fogColor, Shader.TileMode.CLAMP));
       canvas.drawRect(0, horizonY - 50, w, horizonY + 100, fogPaint);
-
-      if (headlightGlow || night) {
-        nightGlowPaint.setShader(cachedNightGlow);
-        canvas.drawRect(0, 0, w, h, nightGlowPaint);
-      }
-
-      if (weatherMode == FX_RAIN) {
-        rainPaint.setStrokeWidth(dp(1.5f));
-        float tilt = dp(5.5f) + Math.min(dp(7f), effSpeed * 0.30f);
-        for (int i = 0; i < rx.length; i++) {
-          float x = rx[i] * w;
-          float y = ry[i] * h;
-          float len = dp(18f) * rsize[i];
-          canvas.drawLine(x, y, x - tilt, y + len, rainPaint);
-          ry[i] += dt * (1.20f + rspeed[i] * 0.90f + effSpeed * 0.03f);
-          rx[i] -= dt * (0.08f + effSpeed * 0.005f);
-          if (ry[i] > 1.05f) {
-            ry[i] = -0.05f;
-            rx[i] = random.nextFloat();
-          }
-          if (rx[i] < -0.05f) rx[i] = 1.05f;
-        }
-      } else if (weatherMode == FX_SNOW) {
-        for (int i = 0; i < rx.length; i++) {
-          float x = rx[i] * w;
-          float y = ry[i] * h;
-          rphase[i] += dt * (2.0f + rspeed[i]);
-          float sway = (float) Math.sin(rphase[i]) * dp(11f);
-          float rad = dp(3.4f) * rsize[i];
-          canvas.drawCircle(x + sway, y, rad * 1.85f, snowHaloPaint);
-          canvas.drawCircle(x + sway, y, rad, snowPaint);
-          ry[i] += dt * (0.34f + rspeed[i] * 0.25f + effSpeed * 0.01f);
-          if (ry[i] > 1.05f) {
-            ry[i] = -0.05f;
-            rx[i] = random.nextFloat();
-          }
-        }
-      }
-
-      if (drivingFast) {
-        float rate = Math.max(effSpeed * 18f, 65f);
-        dashOffset = (dashOffset + rate * dt) % 1000f;
-      }
-
-      if (drivingFast || weatherAnim) {
-        postInvalidateOnAnimation();
-      }
     }
   }
 
