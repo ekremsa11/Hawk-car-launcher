@@ -20,6 +20,7 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Point;
+import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -91,8 +92,8 @@ import java.util.Random;
 import java.util.Scanner;
 
 /**
- * Kesh Car: sidebar (clock, date, scrollable 8-slot app shortcuts), map in the middle (OpenStreetMap, follows GPS,
- * swipe to the cockpit "My car" page) and, on the right, quick tiles (Wi-Fi, Bluetooth, weather) + now-playing card.
+ * Kesh Car: sidebar (clock, date, scrollable 8-slot app shortcuts), cockpit "My car" (1st page)
+ * <-> OpenStreetMap navigation (2nd page) and, on the right, quick tiles + now-playing card.
  */
 public class Home extends Activity {
   static final int TXT = 0xFFF8FAFC, MUTED = 0xB8CBD5E1, ACCENT = 0xFF38BDF8, GLASS = 0xD90B1120, LINE = 0x3394A3B8;
@@ -253,7 +254,12 @@ public class Home extends Activity {
 
   @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
 
-  @Override public void onBackPressed() { if (drawer != null) closeDrawer(); else if (areaBox != null) closeAreaPicker(); else showPage(0); }
+  @Override public void onBackPressed() {
+    if (drawer != null) closeDrawer();
+    else if (areaBox != null) closeAreaPicker();
+    else if (page != 0) showPage(0);
+    else super.onBackPressed();
+  }
 
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if (drawer != null) closeDrawer(); }
 
@@ -309,7 +315,7 @@ public class Home extends Activity {
     return root;
   }
 
-  // ---------- right panel size (map gets the rest) ----------
+  // ---------- right panel size (map/car gets the rest) ----------
 
   static final int PANEL_AUTO = -1, PANEL_HIDDEN = 0;
   static final int[] PANEL_CHOICES = {PANEL_AUTO, 32, 20, PANEL_HIDDEN};
@@ -404,20 +410,20 @@ public class Home extends Activity {
     return d;
   }
 
-  // ---------- center pages: map <-> my car ----------
+  // ---------- center pages: 1. my car <-> 2. navigation (map) ----------
 
   Pager pager;
   View carPage;
   View[] dots;
-  int page;
+  int page; // 0 = Araç (1. yer), 1 = Navigasyon / Harita (2. yer)
   TextView tripKm, tripTime, tripMax, totalKm, tripSince;
 
   View buildPager() {
     pager = new Pager(this);
     clip(pager, dp(26));
-    pager.addView(buildMap(), new FrameLayout.LayoutParams(-1, -1));
     carPage = buildCar();
     pager.addView(carPage, new FrameLayout.LayoutParams(-1, -1));
+    pager.addView(buildMap(), new FrameLayout.LayoutParams(-1, -1));
     LinearLayout dl = new LinearLayout(this);
     dl.setGravity(Gravity.CENTER);
     dl.setPadding(dp(10), dp(6), dp(10), dp(6));
@@ -465,20 +471,20 @@ public class Home extends Activity {
     paintDots();
     placePages(true);
     attachRoadAndWeatherToCurrentPage();
-    if (p == 1) updateTrip();
+    if (p == 0) updateTrip();
   }
 
   void placePages(boolean anim) {
     int w = pager.getWidth();
     if (w == 0) return;
-    View mapBoxView = pager.getChildAt(0);
-    float mx = page == 0 ? 0 : -w, cx = page == 0 ? w : 0;
+    View navBoxView = pager.getChildAt(1);
+    float cx = page == 0 ? 0 : -w, nx = page == 0 ? w : 0;
     if (anim) {
-      mapBoxView.animate().translationX(mx).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
       carPage.animate().translationX(cx).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+      navBoxView.animate().translationX(nx).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     } else {
-      mapBoxView.setTranslationX(mx);
       carPage.setTranslationX(cx);
+      navBoxView.setTranslationX(nx);
     }
     attachRoadAndWeatherToCurrentPage();
   }
@@ -495,7 +501,7 @@ public class Home extends Activity {
         int idx = Math.min(1, carFrame.getChildCount());
         carFrame.addView(roadView, idx, new FrameLayout.LayoutParams(-1, -1));
       }
-      roadView.setVisibility(page == 1 ? View.VISIBLE : View.INVISIBLE);
+      roadView.setVisibility(page == 0 ? View.VISIBLE : View.INVISIBLE);
       if (carImg != null) {
         carImg.bringToFront();
         carImg.setAlpha(1f);
@@ -560,11 +566,11 @@ public class Home extends Activity {
     // --- ANA İÇERİK KATMANI ---
     LinearLayout col = new LinearLayout(this);
     col.setOrientation(LinearLayout.VERTICAL);
-    // Üstten biraz daha az boşluk bırakıyoruz ki başlık tam otursun
-    col.setPadding(dp(20), dp(24), dp(20), dp(0));
+    // Padding'i üstten biraz azalttık ki başlık daha yukarıda dursun
+    col.setPadding(dp(20), dp(16), dp(20), dp(0));
     carRoot.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
-    // --- ÜST BAŞLIK VE BUTONLAR (Fiat Linea 2012 Görünümü) ---
+    // --- ÜST BAŞLIK VE BUTONLAR ---
     RelativeLayout topBar = new RelativeLayout(this);
     LinearLayout.LayoutParams topBarParams = new LinearLayout.LayoutParams(-1, -2);
     topBarParams.bottomMargin = dp(10);
@@ -580,7 +586,7 @@ public class Home extends Activity {
 
     carDetails = new TextView(this);
     carDetails.setTextSize(11f);
-    carDetails.setTextColor(0xCCFFFFFF); // Biraz daha şeffaf beyaz
+    carDetails.setTextColor(0xCCFFFFFF);
 
     infoLayout.addView(carName);
     infoLayout.addView(carDetails);
@@ -590,13 +596,18 @@ public class Home extends Activity {
     infoParams.addRule(RelativeLayout.CENTER_VERTICAL);
     topBar.addView(infoLayout, infoParams);
 
-    // Sağ Butonlar
+    // Sağ Butonlar (Daha şık ve kompakt)
     LinearLayout btnLayout = new LinearLayout(this);
     btnLayout.setOrientation(LinearLayout.HORIZONTAL);
     btnLayout.setGravity(Gravity.CENTER_VERTICAL);
 
+    // Düzenle butonu
     btnLayout.addView(createPillButton("Düzenle", 0xFF4B5563, v -> editCar()));
-    btnLayout.addView(createPillButton("Test Menüsü", 0xFF0284C7, v -> openSimulationTestMenu()));
+
+    // Test Menüsü butonu -> Aynı zamanda Gece/Gündüz modunu değiştirir
+    btnLayout.addView(createPillButton("Test Menüsü", 0xFF0284C7, v -> toggleNightMode()));
+
+    // Sıfırla butonu
     btnLayout.addView(createPillButton("Sıfırla", 0xFFB91C1C, v -> confirmResetTripData()));
 
     RelativeLayout.LayoutParams btnParams = new RelativeLayout.LayoutParams(-2, -2);
@@ -608,7 +619,7 @@ public class Home extends Activity {
     FrameLayout stage = new FrameLayout(this);
     col.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-    // 1. Hız Göstergesi (Pill Shape) - Üst orta
+    // 1. Hız Göstergesi
     speedPill = new TextView(this);
     speedPill.setId(View.generateViewId());
     speedPill.setText("0 km/h");
@@ -629,27 +640,29 @@ public class Home extends Activity {
     speedParams.topMargin = dp(20);
     stage.addView(speedPill, speedParams);
 
-    // 2. Araç Gölgesi (Yola tam oturması için)
-    View shadow = new View(this);
-    GradientDrawable shadowBg = new GradientDrawable();
-    shadowBg.setShape(GradientDrawable.OVAL);
-    shadowBg.setColor(0x99000000); // Koyu gölge
-    shadow.setBackground(shadowBg);
+    // 2. Araç Gölgesi (Yumuşak Oval)
+    View shadow = new View(this) {
+      final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+      @Override protected void onDraw(Canvas c) {
+        p.setShader(new RadialGradient(getWidth() / 2f, getHeight() / 2f, getWidth() / 2f,
+            0xCC000000, 0x00000000, Shader.TileMode.CLAMP));
+        c.drawCircle(getWidth() / 2f, getHeight() / 2f, getWidth() / 2f, p);
+      }
+    };
 
-    FrameLayout.LayoutParams shadowParams = new FrameLayout.LayoutParams(dp(220), dp(40));
+    FrameLayout.LayoutParams shadowParams = new FrameLayout.LayoutParams(dp(240), dp(40));
     shadowParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-    shadowParams.bottomMargin = dp(15); // Arabanın hemen altı
+    shadowParams.bottomMargin = dp(25);
     stage.addView(shadow, shadowParams);
 
-    // 3. Araç Görseli (carImg) - EN ALTA İNDİRDİK
+    // 3. Araç Görseli (Tam Yola Oturdu)
     carImg = new ImageView(this);
     carImg.setAdjustViewBounds(true);
     carImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
     carImg.setAlpha(1f);
 
-    // Araç boyutunu referans görsele göre biraz büyüttük
-    carImg.setScaleX(1.1f);
-    carImg.setScaleY(1.1f);
+    carImg.setScaleX(0.85f);
+    carImg.setScaleY(0.85f);
     carImg.setElevation(dp(8));
 
     ColorMatrix crisp = new ColorMatrix(new float[]{
@@ -663,19 +676,17 @@ public class Home extends Activity {
 
     FrameLayout.LayoutParams carParams = new FrameLayout.LayoutParams(-1, -2);
     carParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-    // İŞTE BURASI: bottomMargin'i 0 yaparak veya eksi vererek arabayı en alta indiriyoruz
-    carParams.bottomMargin = dp(-15); // Görsele göre bu değeri -30 veya 0 arasında değiştirebilirsin
+    carParams.bottomMargin = dp(10); // Yola tam basması için
     stage.addView(carImg, carParams);
 
     showCarInfo();
     loadCarImage();
 
-    // --- ALT İSTATİSTİK PANELLERİ (Tam genişlik, referans görseldeki gibi) ---
+    // --- ALT İSTATİSTİK PANELLERİ ---
     LinearLayout bottomStats = new LinearLayout(this);
     bottomStats.setOrientation(LinearLayout.HORIZONTAL);
     bottomStats.setWeightSum(4f);
-    LinearLayout.LayoutParams statsParams = new LinearLayout.LayoutParams(-1, dp(64));
-    // Alt panellerin yola tam oturması için margin'i kaldırdık
+    LinearLayout.LayoutParams statsParams = new LinearLayout.LayoutParams(-1, dp(60));
     col.addView(bottomStats, statsParams);
 
     tripKm = createStatBox(bottomStats, "0,0 km", "VOLCULUK");
@@ -699,24 +710,27 @@ public class Home extends Activity {
     return carRoot;
   }
 
-  // --- TEST MENÜSÜNDEN ÇAĞIRMAK İÇİN GECE/GÜNDÜZ METODU ---
+  // =========================================================================
+  // 2. GECE/GÜNDÜZ GEÇİŞİ METODU
+  // =========================================================================
   public void toggleNightMode() {
     isNightMode = !isNightMode;
     if (roadView != null) {
       roadView.setHeadlightGlow(isNightMode || isNight());
       roadView.invalidate();
     }
-    Toast.makeText(this, isNightMode ? "Gece modu aktif" : "Gündüz modu aktif", Toast.LENGTH_SHORT).show();
+    Toast.makeText(this, isNightMode ? "Gece Modu Aktif" : "Gündüz Modu Aktif", Toast.LENGTH_SHORT).show();
   }
 
-  // --- YARDIMCI BUTON OLUŞTURUCU ---
+  // --- Butonları Daha Şık Yapan Yardımcı Metot ---
   private TextView createPillButton(String text, int color, View.OnClickListener listener) {
     TextView btn = new TextView(this);
     btn.setText(text);
     btn.setTextColor(0xFFFFFFFF);
-    btn.setTextSize(12f);
+    btn.setTextSize(11f); // Yazıyı biraz küçülttük
     btn.setGravity(Gravity.CENTER);
-    btn.setPadding(dp(16), dp(8), dp(16), dp(8));
+    // Padding'i azaltarak daha kompakt hale getirdik
+    btn.setPadding(dp(14), dp(6), dp(14), dp(6));
 
     GradientDrawable bg = new GradientDrawable();
     bg.setColor(color);
@@ -724,21 +738,20 @@ public class Home extends Activity {
     btn.setBackground(bg);
 
     LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
-    params.setMargins(dp(8), 0, 0, 0);
+    params.setMargins(dp(6), 0, 0, 0); // Butonlar arası boşluğu azalttık
     btn.setLayoutParams(params);
     press(btn);
     btn.setOnClickListener(listener);
     return btn;
   }
 
-  // --- YARDIMCI İSTATİSTİK KUTUSU (Referans görsele tam uyumlu) ---
+  // --- İstatistik Kutuları ---
   private TextView createStatBox(LinearLayout parent, String value, String title) {
     LinearLayout box = new LinearLayout(this);
     box.setOrientation(LinearLayout.VERTICAL);
     box.setGravity(Gravity.CENTER_VERTICAL);
     box.setPadding(dp(12), 0, dp(4), 0);
 
-    // Referanstaki gibi koyu ve hafif şeffaf arka plan
     GradientDrawable bg = new GradientDrawable();
     bg.setColor(0xE6111827);
     bg.setCornerRadius(dp(10));
@@ -753,14 +766,13 @@ public class Home extends Activity {
 
     TextView titleTxt = new TextView(this);
     titleTxt.setText(title);
-    titleTxt.setTextColor(0xFF64748B); // Gri renk
+    titleTxt.setTextColor(0xFF64748B);
     titleTxt.setTextSize(9f);
 
     box.addView(valTxt);
     box.addView(titleTxt);
 
     LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);
-    // Paneller arası boşluk
     params.setMargins(dp(4), dp(8), dp(4), dp(8));
     box.setLayoutParams(params);
     parent.addView(box);
@@ -793,15 +805,14 @@ public class Home extends Activity {
   }
 
   // =========================================================================
-  // 3. CAR_ON / CAR_OFF GÖRSEL YÜKLEME (Mevcut kodun aynısı, hız kontrolü vs.)
+  // 4. GÖRSEL YÜKLEME VE PLAKA
   // =========================================================================
-
   void showCarInfo() {
     android.content.SharedPreferences sp = getSharedPreferences("home", MODE_PRIVATE);
     String n = sp.getString("car_name", "");
     String d = sp.getString("car_details", "");
-    carName.setText(n.isEmpty() ? "Fiat Linea 2012" : n); // Varsayılan isim
-    carDetails.setText(n.isEmpty() && d.isEmpty() ? "16 ALJ 168 • Beyaz" : d); // Varsayılan detay
+    carName.setText(n.isEmpty() ? "Fiat Linea 2012" : n);
+    carDetails.setText(n.isEmpty() && d.isEmpty() ? "16 ALJ 169 • Beyaz" : d);
   }
 
   void loadCarImage() {
@@ -1120,7 +1131,7 @@ public class Home extends Activity {
     if (secs > 0 && secs < 15) tripMs += (long) (secs * 1000);
     if (kmh > tripMaxKmh && kmh < 220) tripMaxKmh = kmh;
     saveTrip();
-    if (page == 1) updateTrip();
+    if (page == 0) updateTrip();
   }
 
   void updateTrip() {
@@ -1827,6 +1838,7 @@ public class Home extends Activity {
       show.setPadding(dp(14), dp(10), dp(14), dp(10));
       show.setOnClickListener(v -> {
         if (settingsDlg != null) settingsDlg.dismiss();
+        showPage(1);
         following = false;
         map.zoomToBoundingBox(new BoundingBox(a.north, a.east, a.south, a.west), true, dp(30));
       });
@@ -1955,7 +1967,7 @@ public class Home extends Activity {
 
   void startAreaPicker() {
     if (areaBox != null || dlArea != null) return;
-    showPage(0);
+    showPage(1);
     following = false;
     if (rotAnim != null) rotAnim.cancel();
     map.setMapOrientation(0);
@@ -3440,9 +3452,8 @@ public class Home extends Activity {
   }
 
   // =========================================================================
-  // 2. YOL, SİS VE EVLER (RoadMotionView) - GECE/GÜNDÜZ DESTEKLİ
+  // 3. YOL ÇİZİMİ (RoadMotionView)
   // =========================================================================
-
   class RoadMotionView extends View {
     static final int FX_NONE = 0;
     static final int FX_RAIN = 1;
@@ -3462,7 +3473,7 @@ public class Home extends Activity {
     private final Paint nightGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Path roadPath = new Path();
-    private final Random random = new Random(42L);
+    private final Random random = new Random();
     private final float[] rx = new float[44];
     private final float[] ry = new float[44];
     private final float[] rspeed = new float[44];
@@ -3485,9 +3496,7 @@ public class Home extends Activity {
       setFocusable(false);
       setLayerType(LAYER_TYPE_HARDWARE, null);
       linePaint.setStyle(Paint.Style.FILL_AND_STROKE);
-      linePaint.setColor(0xFFFFFFFF); // Beyaz şeritler
-      linePaint.setStrokeCap(Paint.Cap.ROUND);
-      windowPaint.setColor(0xFFFFD700); // Sarı ışıklar
+      windowPaint.setColor(0xFFFFD700);
 
       rainPaint.setColor(0xB893C5FD);
       rainPaint.setStyle(Paint.Style.STROKE);
@@ -3545,10 +3554,10 @@ public class Home extends Activity {
       cachedW = w;
       cachedH = h;
       cachedNight = night;
-      int skyTopColor = night ? 0xFF0B132B : 0xFF8E9EAB;
-      int skyBottomColor = night ? 0xFF1C2541 : 0xFFD1D8E0;
+      int skyTopColor = night ? 0xFF0B132B : 0xFF7A8B9B;
+      int skyBottomColor = night ? 0xFF1C2541 : 0xFFC9D6DF;
       cachedSky = new LinearGradient(0, 0, 0, horizonY, skyTopColor, skyBottomColor, Shader.TileMode.CLAMP);
-      cachedFog = new LinearGradient(0, horizonY - 80, 0, horizonY + 80, 0x00FFFFFF, fogColor, Shader.TileMode.CLAMP);
+      cachedFog = new LinearGradient(0, horizonY - 50, 0, horizonY + 100, 0x00FFFFFF, fogColor, Shader.TileMode.CLAMP);
       cachedNightGlow = new LinearGradient(0, 0, 0, h, new int[]{0x1838BDF8, 0x00000000, 0x2238BDF8}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
     }
 
@@ -3559,7 +3568,6 @@ public class Home extends Activity {
       float h = getHeight();
       if (w <= 0 || h <= 0) return;
 
-      // Ufuk çizgisini biraz daha yukarı aldık ki derinlik hissi artsın
       float horizonY = h * 0.35f;
       float centerX = w / 2f;
       boolean night = isNightMode || isNight();
@@ -3572,47 +3580,41 @@ public class Home extends Activity {
       boolean drivingFast = effSpeed > 0.05f;
       boolean weatherAnim = weatherMode == FX_RAIN || weatherMode == FX_SNOW;
 
-      // --- RENK PALETLERİ (Gece / Gündüz) ---
-      int grassColor = night ? 0xFF0F1A12 : 0xFF2C4C3B;
-      int roadColor = night ? 0xFF0A0A0A : 0xFF1E2329;
-      int cityColor = night ? 0xFF151B29 : 0xFF5A6B7C;
-      int fogColor = night ? 0xAA050A15 : 0xAAE0E6ED; // Gece sisi daha koyu
+      int grassColor = night ? 0xFF0F1A12 : 0xFF3A5F42;
+      int roadColor = night ? 0xFF0A0A0A : 0xFF2A3036;
+      int cityColor = night ? 0xFF151B29 : 0xFF7A8B99;
+      int fogColor = night ? 0xAA050A15 : 0xAAD1D8E0;
 
       ensureGradients(w, h, horizonY, night, fogColor);
 
-      // 1. Gökyüzü (Sisli Hava)
       skyPaint.setShader(cachedSky);
       canvas.drawRect(0, 0, w, horizonY, skyPaint);
 
-      // 2. Şehir Silüeti (Evler ve Binalar)
       cityPaint.setColor(cityColor);
       Random bRng = new Random(108L);
       for (int i = 0; i < 15; i++) {
-        float bw = w * 0.06f + bRng.nextInt(30);
+        float bw = w * 0.05f + bRng.nextInt(30);
         float bh = h * 0.04f + bRng.nextInt(50);
         float bx = centerX - (w * 0.4f) + (i * w * 0.06f);
         canvas.drawRect(bx, horizonY - bh, bx + bw, horizonY, cityPaint);
 
-        // GECE MODU: Bina Işıkları (Pencereler)
         if (night) {
-          for (int j = 0; j < 4; j++) {
+          for (int j = 0; j < 5; j++) {
             if (bRng.nextBoolean()) {
               float wx = bx + 5 + bRng.nextInt((int) Math.max(1, bw - 10));
               float wy = horizonY - bh + 10 + bRng.nextInt((int) Math.max(1, bh - 20));
-              canvas.drawRect(wx, wy, wx + 4, wy + 6, windowPaint);
+              canvas.drawRect(wx, wy, wx + 3, wy + 5, windowPaint);
             }
           }
         }
       }
 
-      // 3. Çimenler (Sağ ve Sol)
       grassPaint.setColor(grassColor);
       canvas.drawRect(0, horizonY, w, h, grassPaint);
 
-      // 4. Asfalt (Yol - Perspektifli)
       roadPaint.setColor(roadColor);
-      float roadTopWidth = w * 0.04f;  // Ufuktaki daralma (çok dar)
-      float roadBottomWidth = w * 0.95f; // Ekranın altındaki genişleme (çok geniş)
+      float roadTopWidth = w * 0.02f;
+      float roadBottomWidth = w * 1.1f;
       roadPath.reset();
       roadPath.moveTo(centerX - roadTopWidth / 2, horizonY);
       roadPath.lineTo(centerX + roadTopWidth / 2, horizonY);
@@ -3621,39 +3623,26 @@ public class Home extends Activity {
       roadPath.close();
       canvas.drawPath(roadPath, roadPaint);
 
-      // 5. Yol Şeritleri (Perspektife Dikkat!)
-      linePaint.setColor(frostyRoad || weatherMode == FX_SNOW ? 0xFFE0F2FE : 0xFFFFFFFF);
-      // Kenar Sürekli Çizgiler
-      linePaint.setStrokeWidth(4f);
-      canvas.drawLine(centerX - roadTopWidth / 2 + 2, horizonY,
-          centerX - roadBottomWidth / 2 + 20, h, linePaint);
-      canvas.drawLine(centerX + roadTopWidth / 2 - 2, horizonY,
-          centerX + roadBottomWidth / 2 - 20, h, linePaint);
+      linePaint.setColor(frostyRoad || weatherMode == FX_SNOW ? 0xFFE0F2FE : (night ? 0xFFFFFFFF : 0xFFE0E0E0));
 
-      // Orta Kesikli Çizgiler
+      linePaint.setStrokeWidth(3f);
+      canvas.drawLine(centerX - roadTopWidth / 2, horizonY, centerX - roadBottomWidth / 2, h, linePaint);
+      canvas.drawLine(centerX + roadTopWidth / 2, horizonY, centerX + roadBottomWidth / 2, h, linePaint);
+
       float totalDist = h - horizonY;
       float scroll = drivingFast ? (dashOffset % 70f) : 0f;
-      for (float y = horizonY + scroll; y < h; y += 50f) {
+      for (float y = horizonY + scroll; y < h; y += 60f) {
         float progress = Math.max(0f, Math.min(1f, (y - horizonY) / totalDist));
-
-        // Çizgi uzunluğu ve boşluğu aşağıya indikçe artar (Perspektif)
         float startY = Math.max(horizonY, y);
         float endY = Math.min(h, y + (progress * 60f));
         if (endY <= startY) continue;
-
-        // Aşağı indikçe çizgi kalınlaşır
-        linePaint.setStrokeWidth(2f + (progress * 12f));
-
-        // x ekseninde tam orta
+        linePaint.setStrokeWidth(2f + (progress * 10f));
         canvas.drawLine(centerX, startY, centerX, endY, linePaint);
-
-        // Döngü atlamasını perspektife göre ayarla
         y += (progress * 40f);
       }
 
-      // 6. Sis Efekti (Ufuk çizgisi etrafında)
       fogPaint.setShader(cachedFog);
-      canvas.drawRect(0, horizonY - 80, w, horizonY + 80, fogPaint);
+      canvas.drawRect(0, horizonY - 50, w, horizonY + 100, fogPaint);
 
       if (headlightGlow || night) {
         nightGlowPaint.setShader(cachedNightGlow);
@@ -4118,6 +4107,7 @@ public class Home extends Activity {
 
   void startNavigationToPoint(final GeoPoint targetPt, final String label) {
     if (targetPt == null) return;
+    showPage(1);
     navTargetPt = targetPt;
     navTargetLabel = label != null ? label : "Hedef";
     GeoPoint startPt = getBestGpsOrMapPoint();
