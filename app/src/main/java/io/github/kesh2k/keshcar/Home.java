@@ -1,4 +1,3 @@
-
 package io.github.kesh2k.keshcar;
 
 import android.app.Activity;
