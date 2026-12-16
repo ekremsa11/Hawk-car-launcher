@@ -127,6 +127,7 @@ public class Home extends Activity {
   Me me;
   RoadMotionView roadView;
   boolean dark, following = true;
+  int driveNightTestOverride = -1; // -1 otomatik, 0 gündüz, 1 gece
 
   EditText activeWhereToInput;
 
@@ -643,9 +644,9 @@ public class Home extends Activity {
     carImg.setAdjustViewBounds(true);
     carImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
     carImg.setAlpha(1f);
-    carImg.setScaleX(0.95f);
-    carImg.setScaleY(0.95f);
-    carImg.setTranslationY(dp(15f));
+    carImg.setScaleX(1.18f);
+    carImg.setScaleY(1.18f);
+    carImg.setTranslationY(dp(40f));
     carImg.setElevation(dp(8));
     ColorMatrix crisp = new ColorMatrix(new float[]{
         1.06f, 0f, 0f, 0f, 4f,
@@ -2246,7 +2247,9 @@ public class Home extends Activity {
 
   String datePattern;
 
-  static boolean isNight() {
+  boolean isNight() {
+    if (driveNightTestOverride == 0) return false;
+    if (driveNightTestOverride == 1) return true;
     int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
     return h >= 18 || h < 6;
   }
@@ -3181,7 +3184,7 @@ public class Home extends Activity {
     @Override public void draw(Canvas c, MapView mv, boolean shadow) {
       if (shadow || at == null) return;
       mv.getProjection().toPixels(at, pt);
-      float r = dp(11.5f);
+      float r = dp(14.5f);
       c.drawCircle(pt.x, pt.y, r * 2.35f, halo);
       c.save();
       if (hasBearing) c.rotate(bearing, pt.x, pt.y);
@@ -3199,14 +3202,14 @@ public class Home extends Activity {
       c.restore();
       c.drawRoundRect(pt.x-r*0.70f, pt.y-r*0.82f, pt.x+r*0.70f, pt.y+r*0.92f, r*0.36f, r*0.36f, shadowPaint);
       body.reset();
-      body.moveTo(pt.x, pt.y-r*1.35f);
-      body.cubicTo(pt.x+r*0.42f, pt.y-r*1.30f, pt.x+r*0.68f, pt.y-r*0.92f, pt.x+r*0.68f, pt.y-r*0.45f);
+      body.moveTo(pt.x, pt.y-r*1.48f);
+      body.cubicTo(pt.x+r*0.42f, pt.y-r*1.43f, pt.x+r*0.70f, pt.y-r*1.02f, pt.x+r*0.70f, pt.y-r*0.48f);
       body.lineTo(pt.x+r*0.68f, pt.y+r*0.72f);
       body.quadTo(pt.x+r*0.64f, pt.y+r*1.12f, pt.x+r*0.35f, pt.y+r*1.18f);
       body.lineTo(pt.x-r*0.35f, pt.y+r*1.18f);
       body.quadTo(pt.x-r*0.64f, pt.y+r*1.12f, pt.x-r*0.68f, pt.y+r*0.72f);
       body.lineTo(pt.x-r*0.68f, pt.y-r*0.45f);
-      body.cubicTo(pt.x-r*0.68f, pt.y-r*0.92f, pt.x-r*0.42f, pt.y-r*1.30f, pt.x, pt.y-r*1.35f);
+      body.cubicTo(pt.x-r*0.70f, pt.y-r*1.02f, pt.x-r*0.42f, pt.y-r*1.43f, pt.x, pt.y-r*1.48f);
       body.close();
       c.drawPath(body, fill); c.drawPath(body, trim);
       windshield.reset();
@@ -3217,6 +3220,15 @@ public class Home extends Activity {
       windshield.close();
       c.drawPath(windshield, glass);
       c.drawRoundRect(pt.x-r*0.39f, pt.y+r*0.43f, pt.x+r*0.39f, pt.y+r*0.78f, r*0.12f, r*0.12f, glass);
+      // Linea sedan ayrıntıları: kaput çizgisi, aynalar ve arka stoplar.
+      trim.setStrokeWidth(dp(0.75f));
+      c.drawLine(pt.x-r*0.50f, pt.y-r*0.86f, pt.x+r*0.50f, pt.y-r*0.86f, trim);
+      c.drawRoundRect(pt.x-r*0.88f, pt.y-r*0.48f, pt.x-r*0.68f, pt.y-r*0.18f, r*.08f, r*.08f, trim);
+      c.drawRoundRect(pt.x+r*0.68f, pt.y-r*0.48f, pt.x+r*0.88f, pt.y-r*0.18f, r*.08f, r*.08f, trim);
+      lamp.setColor(0xFFB91C1C);
+      c.drawRoundRect(pt.x-r*.57f, pt.y+r*.86f, pt.x-r*.28f, pt.y+r*1.06f, r*.07f, r*.07f, lamp);
+      c.drawRoundRect(pt.x+r*.28f, pt.y+r*.86f, pt.x+r*.57f, pt.y+r*1.06f, r*.07f, r*.07f, lamp);
+      lamp.setColor(0xFFFFE7A3);
       c.drawRoundRect(pt.x-r*0.53f, pt.y-r*1.02f, pt.x-r*0.25f, pt.y-r*0.82f, r*0.07f, r*0.07f, lamp);
       c.drawRoundRect(pt.x+r*0.25f, pt.y-r*1.02f, pt.x+r*0.53f, pt.y-r*0.82f, r*0.07f, r*0.07f, lamp);
       c.restore();
@@ -3620,9 +3632,20 @@ public class Home extends Activity {
 
       // Katmanlı dağ ufku: hız etiketi dağların önünde, yol ufuk çizgisinin altında.
       mountainFarPaint.setStyle(Paint.Style.FILL);
-      mountainFarPaint.setColor(headlightGlow ? 0xFF18283B : 0xFF60758A);
       mountainNearPaint.setStyle(Paint.Style.FILL);
-      mountainNearPaint.setColor(headlightGlow ? 0xFF101D2D : 0xFF405A70);
+      if (weatherMode == FX_FOG) {
+        mountainFarPaint.setColor(headlightGlow ? 0xFF344354 : 0xFF9AA9B7);
+        mountainNearPaint.setColor(headlightGlow ? 0xFF26384A : 0xFF718394);
+      } else if (weatherMode == FX_RAIN) {
+        mountainFarPaint.setColor(headlightGlow ? 0xFF172638 : 0xFF536879);
+        mountainNearPaint.setColor(headlightGlow ? 0xFF101B29 : 0xFF344B5C);
+      } else if (weatherMode == FX_SNOW) {
+        mountainFarPaint.setColor(headlightGlow ? 0xFF293C50 : 0xFF8196A8);
+        mountainNearPaint.setColor(headlightGlow ? 0xFF1B2B3D : 0xFF5C7184);
+      } else {
+        mountainFarPaint.setColor(headlightGlow ? 0xFF18283B : 0xFF60758A);
+        mountainNearPaint.setColor(headlightGlow ? 0xFF101D2D : 0xFF405A70);
+      }
       snowPeakPaint.setStyle(Paint.Style.FILL);
       snowPeakPaint.setColor(headlightGlow ? 0xFF9EADBD : 0xFFE7F0F7);
 
@@ -3680,14 +3703,24 @@ public class Home extends Activity {
       snowPeakPath.close();
       cv.drawPath(snowPeakPath, snowPeakPaint);
 
+      // Gündüz güneşi / gece hilali ve yıldızlar; hava durumuna göre yumuşak ton.
+      skyAccentPaint.setStyle(Paint.Style.FILL);
       if (headlightGlow) {
-        skyAccentPaint.setStyle(Paint.Style.FILL);
-        skyAccentPaint.setColor(0xFFFFE9B0);
-        cv.drawCircle(w*.87f, Math.max(dp(24f), topY-dp(76f)), dp(10f), skyAccentPaint);
-        skyAccentPaint.setColor(0x99DCEBFA);
+        float moonX = w*.86f, moonY = Math.max(dp(24f), topY-dp(76f));
+        skyAccentPaint.setColor(0xFFE7F0FA);
+        cv.drawCircle(moonX, moonY, dp(10f), skyAccentPaint);
+        skyAccentPaint.setColor(0xFF18283B);
+        cv.drawCircle(moonX + dp(5f), moonY - dp(4f), dp(9f), skyAccentPaint);
+        skyAccentPaint.setColor(0xBBDCEBFA);
         cv.drawCircle(w*.12f, topY-dp(54f), dp(1.4f), skyAccentPaint);
         cv.drawCircle(w*.48f, topY-dp(78f), dp(1.1f), skyAccentPaint);
         cv.drawCircle(w*.72f, topY-dp(46f), dp(1.2f), skyAccentPaint);
+        cv.drawCircle(w*.31f, topY-dp(88f), dp(1.0f), skyAccentPaint);
+      } else {
+        skyAccentPaint.setColor(0xFFFFD98A);
+        cv.drawCircle(w*.86f, Math.max(dp(24f), topY-dp(76f)), dp(11f), skyAccentPaint);
+        skyAccentPaint.setColor(0x55FFF0C2);
+        cv.drawCircle(w*.86f, Math.max(dp(24f), topY-dp(76f)), dp(20f), skyAccentPaint);
       }
       horizonGlow.setStrokeWidth(dp(5f));
       horizonGlow.setColor(headlightGlow ? 0x5538BDF8 : 0x3038BDF8);
@@ -3724,6 +3757,29 @@ public class Home extends Activity {
         topFacePath.lineTo(cx + side * botHalf, botY);
         topFacePath.close();
         cv.drawPath(topFacePath, curbOuterWall);
+      }
+
+      // Yağmurda banket kenarında ince su birikintileri; karda ise açık renkli kar şeridi.
+      if (weatherMode == FX_RAIN) {
+        curbTopFace.setStyle(Paint.Style.FILL);
+        curbTopFace.setColor(0x5538BDF8);
+        for (int side = -1; side <= 1; side += 2) {
+          for (int i = 0; i < 3; i++) {
+            float t = (i * 0.34f + phase * 0.45f) % 1f;
+            float q = roadPerspective(t);
+            float y = roadTopY + (botY-roadTopY) * q;
+            float half = topHalf + (botHalf - topHalf) * q;
+            float x = cx + side * (half + w * (0.055f + 0.075f*q));
+            cv.drawOval(x-dp(4f+5f*q), y-dp(1.4f+q), x+dp(4f+5f*q), y+dp(1.4f+q), curbTopFace);
+          }
+        }
+      } else if (weatherMode == FX_SNOW || frostyRoad) {
+        curbTopFace.setStyle(Paint.Style.FILL);
+        curbTopFace.setColor(0x99E6F4FC);
+        for (int side = -1; side <= 1; side += 2) {
+          cv.drawLine(cx + side*(topHalf+w*.08f), roadTopY,
+              cx + side*(botHalf+w*.15f), botY, curbTopFace);
+        }
       }
 
       // Mat gri beton bordür
@@ -3832,7 +3888,7 @@ public class Home extends Activity {
       float pillW = Math.max(dp(116f), textW + dp(34f));
       float pillH = dp(40f);
       float pillLeft = cx - pillW * 0.5f;
-      float pillBottom = roadTopY + dp(18f);
+      float pillBottom = roadTopY - dp(8f);
       float pillTop = pillBottom - pillH;
 
       cv.drawRoundRect(pillLeft, pillTop, pillLeft + pillW, pillBottom,
@@ -3946,6 +4002,30 @@ public class Home extends Activity {
 
     box.addView(rowS, rsl);
 
+    TextView hDayNight = new TextView(this);
+    hDayNight.setText("☀️ / 🌙 GÜNDÜZ-GECE TESTİ");
+    hDayNight.setTextColor(0xFF7DD3FC);
+    hDayNight.setTextSize(17);
+    hDayNight.setTypeface(hDayNight.getTypeface(), android.graphics.Typeface.BOLD);
+    LinearLayout.LayoutParams ndHeadLp = new LinearLayout.LayoutParams(-2, -2);
+    ndHeadLp.topMargin = dp(22);
+    box.addView(hDayNight, ndHeadLp);
+
+    LinearLayout rowDayNight = new LinearLayout(this);
+    rowDayNight.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout.LayoutParams ndRowLp = new LinearLayout.LayoutParams(-1, -2);
+    ndRowLp.topMargin = dp(12);
+    rowDayNight.addView(makeChipBtn("☀️ Gündüz", 0xFFB45309, v -> setDriveNightTest(0)), new LinearLayout.LayoutParams(0, dp(64), 1f));
+    TextView nightBtn = makeChipBtn("🌙 Gece", 0xFF1E3A8A, v -> setDriveNightTest(1));
+    LinearLayout.LayoutParams nightLp = new LinearLayout.LayoutParams(0, dp(64), 1f);
+    nightLp.leftMargin = dp(10);
+    rowDayNight.addView(nightBtn, nightLp);
+    TextView autoBtn = makeChipBtn("🔄 Otomatik", 0xFF065F46, v -> setDriveNightTest(-1));
+    LinearLayout.LayoutParams autoLp = new LinearLayout.LayoutParams(0, dp(64), 1f);
+    autoLp.leftMargin = dp(10);
+    rowDayNight.addView(autoBtn, autoLp);
+    box.addView(rowDayNight, ndRowLp);
+
     TextView h2 = new TextView(this);
     h2.setText("⛅ HAVA DURUMU TESTİ");
     h2.setTextColor(0xFFFDE047);
@@ -4016,6 +4096,19 @@ public class Home extends Activity {
     }
   }
 
+  void setDriveNightTest(int mode) {
+    driveNightTestOverride = mode;
+    boolean nightNow = isNight();
+    if (roadView != null) roadView.setHeadlightGlow(nightNow);
+    if (nightNow != dark) {
+      dark = nightNow;
+      if (map != null && tileUrl().isEmpty()) map.setTileSource(tiles());
+      applyNight();
+    }
+    if (roadView != null) roadView.invalidate();
+    Toast.makeText(this, mode < 0 ? "Otomatik gündüz/gece aktif" : (mode == 0 ? "Gündüz modu" : "Gece modu"), Toast.LENGTH_SHORT).show();
+  }
+
   void applyTestCarSpeed(float mps, boolean enableMotion) {
     simMotionActive = enableMotion && mps > 0.05f;
     simSpeedMps = simMotionActive ? Math.min(MAX_SANE_SPEED_MPS, mps) : 0f;
@@ -4041,6 +4134,8 @@ public class Home extends Activity {
   }
 
   void exitTestModeCompletely() {
+    driveNightTestOverride = -1;
+    updateClock();
     simMotionActive = false;
     simSpeedMps = 0f;
     testWeatherOverride = false;
