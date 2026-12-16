@@ -129,6 +129,7 @@ public class Home extends Activity {
   RoadMotionView roadView;
   boolean dark, following = true;
   int driveNightTestOverride = -1;
+  boolean smoothMode = true;
 
   EditText activeWhereToInput;
 
@@ -220,7 +221,9 @@ public class Home extends Activity {
     lm = (LocationManager) getSystemService(LOCATION_SERVICE);
     msm = (MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
     listener = new ComponentName(this, MediaListener.class);
-    mph = getSharedPreferences("home", MODE_PRIVATE).getBoolean("mph", false);
+    SharedPreferences spInit = getSharedPreferences("home", MODE_PRIVATE);
+    mph = spInit.getBoolean("mph", false);
+    smoothMode = spInit.getBoolean("smooth_mode", true);
     loadTrip();
     page = 0;
     setContentView(build());
@@ -364,7 +367,7 @@ public class Home extends Activity {
     LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, 0, 1);
     mlp.topMargin = dp(14);
     right.addView(buildMedia(), mlp);
-    panelSize = getSharedPreferences("home", MODE_PRIVATE).getInt("panel_size", PANEL_AUTO);
+    panelSize = getSharedPreferences("home", MODE_PRIVATE).getInt("panel_size", 32);
     root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
       if (r - l != or - ol || b - t != ob - ot) ui.post(this::fitPanel);
     });
@@ -372,8 +375,8 @@ public class Home extends Activity {
   }
 
   static final int PANEL_AUTO = -1, PANEL_HIDDEN = 0;
-  static final int[] PANEL_CHOICES = {PANEL_AUTO, 32, 20, PANEL_HIDDEN};
-  int panelSize = PANEL_AUTO;
+  static final int[] PANEL_CHOICES = {32, PANEL_AUTO, 20, PANEL_HIDDEN};
+  int panelSize = 32;
   LinearLayout rightPanel, mCol;
   View mTimes;
 
@@ -455,37 +458,12 @@ public class Home extends Activity {
 
     d.addView(dockScroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-    LinearLayout bottomBtns = new LinearLayout(this);
-    bottomBtns.setOrientation(LinearLayout.HORIZONTAL);
-    bottomBtns.setGravity(Gravity.CENTER);
-
-    ImageView homeBtn = new ImageView(this);
-    homeBtn.setImageDrawable(new HomeHouse(true));
-    homeBtn.setPadding(dp(8), dp(8), dp(8), dp(8));
-    homeBtn.setOnClickListener(v -> {
-      if (drawer != null) closeDrawer();
-      else if (areaBox != null) closeAreaPicker();
-      else showPage(0);
-    });
-    homeBtn.setOnLongClickListener(v -> {
-      GeoPoint hp = getSavedHomePoint();
-      if (hp != null) startNavigationToPoint(hp, getSavedHomeLabel());
-      else Toast.makeText(this, "Ev konumu kayıtlı değil ('Nereye?' -> Evim Burasını İşaretle)", Toast.LENGTH_SHORT).show();
-      return true;
-    });
-    press(homeBtn);
-    bottomBtns.addView(homeBtn, new LinearLayout.LayoutParams(dp(46), dp(46)));
-
     ImageView all = new ImageView(this);
     all.setImageDrawable(new Dots());
-    all.setPadding(dp(10), dp(10), dp(10), dp(10));
+    all.setPadding(dp(12), dp(12), dp(12), dp(12));
     all.setOnClickListener(v -> openDrawer(-1));
     press(all);
-    LinearLayout.LayoutParams allLp = new LinearLayout.LayoutParams(dp(46), dp(46));
-    allLp.leftMargin = dp(4);
-    bottomBtns.addView(all, allLp);
-
-    d.addView(bottomBtns, new LinearLayout.LayoutParams(-1, dp(54)));
+    d.addView(all, new LinearLayout.LayoutParams(dp(54), dp(54)));
     return d;
   }
 
@@ -558,9 +536,12 @@ public class Home extends Activity {
     if (w == 0) return;
     View mapBoxView = pager.getChildAt(0);
     float mx = page == 0 ? 0 : -w, cx = page == 0 ? w : 0;
-    if (anim) {
-      mapBoxView.animate().translationX(mx).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-      carPage.animate().translationX(cx).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    if (anim && !smoothMode) {
+      mapBoxView.animate().translationX(mx).setDuration(240).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+      carPage.animate().translationX(cx).setDuration(240).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    } else if (anim) {
+      mapBoxView.animate().translationX(mx).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+      carPage.animate().translationX(cx).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     } else {
       mapBoxView.setTranslationX(mx);
       carPage.setTranslationX(cx);
@@ -586,7 +567,7 @@ public class Home extends Activity {
         carImg.setAlpha(1f);
         carImg.setElevation(dp(8));
       }
-      roadView.invalidate();
+      if (page == 1) roadView.invalidate();
     }
   }
 
@@ -1184,7 +1165,7 @@ public class Home extends Activity {
     float activeMps = simMotionActive ? simSpeedMps : lastMps;
     int v = Math.round(activeMps * (mph ? 2.2369363f : 3.6f));
     setIfChanged(speedNum, String.valueOf(v < 2 ? 0 : v));
-    if (roadView != null) roadView.invalidate();
+    if (roadView != null && page == 1) roadView.invalidate();
   }
 
   void setMph(boolean on) {
@@ -1990,7 +1971,7 @@ public class Home extends Activity {
 
     settingsHead(col, R.string.settings_panel);
     LinearLayout panel = new LinearLayout(this);
-    int[] labels = {R.string.panel_auto, R.string.panel_medium, R.string.panel_small, R.string.panel_hidden};
+    int[] labels = {R.string.panel_medium, R.string.panel_auto, R.string.panel_small, R.string.panel_hidden};
     for (int i = 0; i < PANEL_CHOICES.length; i++) {
       final int v = PANEL_CHOICES[i];
       TextView t = choice(getString(labels[i]), panelSize == v);
@@ -3033,7 +3014,7 @@ public class Home extends Activity {
     if (Math.abs(diff) < 6) return;
     if (rotAnim != null) rotAnim.cancel();
     rotAnim = android.animation.ValueAnimator.ofFloat(from, from + diff);
-    rotAnim.setDuration(600);
+    rotAnim.setDuration(smoothMode ? 320 : 600);
     rotAnim.addUpdateListener(a -> map.setMapOrientation((Float) a.getAnimatedValue()));
     rotAnim.start();
   }
@@ -3204,7 +3185,7 @@ public class Home extends Activity {
     if (roadView != null) {
       roadView.setFrostyRoad(icy);
       roadView.setWeatherMode(fx);
-      roadView.invalidate();
+      if (page == 1) roadView.invalidate();
     }
   }
 
@@ -3767,14 +3748,14 @@ public class Home extends Activity {
     GeoPoint at;
     float bearing;
     boolean hasBearing;
-    final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG), ring = new Paint(Paint.ANTI_ALIAS_FLAG),
+    final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG),
         fill = new Paint(Paint.ANTI_ALIAS_FLAG), glass = new Paint(Paint.ANTI_ALIAS_FLAG),
         trim = new Paint(Paint.ANTI_ALIAS_FLAG), lamp = new Paint(Paint.ANTI_ALIAS_FLAG),
         shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG), beamPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Point pt = new Point();
     final Path body = new Path(), windshield = new Path(), lampBeam = new Path();
     Me() {
-      halo.setColor(0x22F8FAFC); ring.setColor(0xBFFFFFFF);
+      halo.setColor(0x22F8FAFC);
       fill.setColor(0xFFF7F8FA); glass.setColor(0xFF263746);
       trim.setColor(0xFF9AA7B4); trim.setStyle(Paint.Style.STROKE); trim.setStrokeWidth(dp(1f));
       lamp.setColor(0xFFFFE7A3); shadowPaint.setColor(0x55000000);
@@ -3895,16 +3876,14 @@ public class Home extends Activity {
       float cx = l + w * 0.5f, cy = t + h * 0.5f;
       if (mapBadge) {
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0x660284C7);
-        c.drawCircle(cx, cy, Math.min(w, h) * 0.48f, p);
-        p.setColor(0xFF0F172A);
-        c.drawCircle(cx, cy, Math.min(w, h) * 0.40f, p);
+        p.setColor(0xE60B1120);
+        c.drawCircle(cx, cy, Math.min(w, h) * 0.44f, p);
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(Math.min(w, h) * 0.055f);
-        p.setColor(0xFF38BDF8);
-        c.drawCircle(cx, cy, Math.min(w, h) * 0.40f, p);
+        p.setStrokeWidth(Math.min(w, h) * 0.05f);
+        p.setColor(0xCC38BDF8);
+        c.drawCircle(cx, cy, Math.min(w, h) * 0.44f, p);
       }
-      float s = Math.min(w, h) * (mapBadge ? 0.54f : 0.72f);
+      float s = Math.min(w, h) * (mapBadge ? 0.50f : 0.72f);
       float ox = cx - s * 0.5f, oy = cy - s * 0.5f;
       p.setStyle(Paint.Style.FILL);
       p.setColor(mapBadge ? 0xFFFDE047 : 0xFFE2E8F0);
@@ -4079,13 +4058,11 @@ public class Home extends Activity {
     static final int FX_RAIN = 1;
     static final int FX_SNOW = 2;
     static final int FX_FOG = 3;
-    static final int PARTICLE_COUNT = 72;
+    static final int PARTICLE_COUNT = 36;
 
     final Paint roadFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint roadSheen = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint roadEdgeAO = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonLine = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint horizonGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonBadgeBg = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonBadgeBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonSpeedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -4097,15 +4074,15 @@ public class Home extends Activity {
     final Paint sideLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint rainPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint snowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint snowHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint fogPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint skyBadgeBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint skyBadgeBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint.FontMetrics speedFm = new Paint.FontMetrics();
 
     final Path roadPath = new Path();
     final Path topFacePath = new Path();
     final Path riserFacePath = new Path();
     final Path outerWallPath = new Path();
-    final Path contactShadowPath = new Path();
     final Path mountainFarPath = new Path(), mountainNearPath = new Path(), snowPeakPath = new Path();
     final Paint mountainFarPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint mountainNearPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -4137,14 +4114,6 @@ public class Home extends Activity {
       roadFill.setStyle(Paint.Style.FILL);
       roadSheen.setStyle(Paint.Style.FILL);
 
-      roadEdgeAO.setStyle(Paint.Style.STROKE);
-      roadEdgeAO.setStrokeCap(Paint.Cap.ROUND);
-      roadEdgeAO.setColor(0x99020617);
-
-      horizonGlow.setStyle(Paint.Style.STROKE);
-      horizonGlow.setStrokeCap(Paint.Cap.ROUND);
-      horizonGlow.setColor(0x3038BDF8);
-
       horizonLine.setStyle(Paint.Style.STROKE);
       horizonLine.setStrokeCap(Paint.Cap.ROUND);
       horizonLine.setColor(0xA694A3B8);
@@ -4155,6 +4124,13 @@ public class Home extends Activity {
       horizonBadgeBorder.setStyle(Paint.Style.STROKE);
       horizonBadgeBorder.setColor(0xE638BDF8);
       horizonBadgeBorder.setStrokeWidth(dp(1.8f));
+
+      skyBadgeBg.setStyle(Paint.Style.FILL);
+      skyBadgeBg.setColor(0xE60B1120);
+
+      skyBadgeBorder.setStyle(Paint.Style.STROKE);
+      skyBadgeBorder.setColor(0x9938BDF8);
+      skyBadgeBorder.setStrokeWidth(dp(1.4f));
 
       horizonSpeedPaint.setColor(0xFFF8FAFC);
       horizonSpeedPaint.setTextSize(dp(24f));
@@ -4173,22 +4149,20 @@ public class Home extends Activity {
       sideLine.setStrokeCap(Paint.Cap.ROUND);
       sideLine.setColor(0xE6E2E8F0);
 
-      rainPaint.setColor(0xB893C5FD);
+      rainPaint.setColor(0xA893C5FD);
       rainPaint.setStyle(Paint.Style.STROKE);
       rainPaint.setStrokeCap(Paint.Cap.ROUND);
 
-      snowPaint.setColor(0xF2F8FAFC);
+      snowPaint.setColor(0xEBF8FAFC);
       snowPaint.setStyle(Paint.Style.FILL);
-      snowHaloPaint.setColor(0x33BAE6FD);
-      snowHaloPaint.setStyle(Paint.Style.FILL);
 
       fogPaint.setStyle(Paint.Style.FILL);
 
       for (int i = 0; i < PARTICLE_COUNT; i++) {
         rx[i] = rng.nextFloat();
         ry[i] = rng.nextFloat();
-        rspeed[i] = 0.72f + rng.nextFloat() * 0.76f;
-        rsize[i] = 0.75f + rng.nextFloat() * 0.85f;
+        rspeed[i] = 0.72f + rng.nextFloat() * 0.72f;
+        rsize[i] = 0.75f + rng.nextFloat() * 0.75f;
         rphase[i] = rng.nextFloat() * 6.2831853f;
       }
     }
@@ -4205,21 +4179,21 @@ public class Home extends Activity {
     void setSpeedMps(float mps) {
       speedMps = Math.max(0f, Math.min(61.1f, mps));
       lastFrame = SystemClock.uptimeMillis();
-      invalidate();
+      if (getVisibility() == View.VISIBLE && page == 1) invalidate();
     }
 
     void setHeadlightGlow(boolean active) {
       if (headlightGlow != active) {
         headlightGlow = active;
         cachedAsphalt = null;
-        invalidate();
+        if (getVisibility() == View.VISIBLE && page == 1) invalidate();
       }
     }
 
     void setFrostyRoad(boolean icy) {
       if (frostyRoad != icy) {
         frostyRoad = icy;
-        invalidate();
+        if (getVisibility() == View.VISIBLE && page == 1) invalidate();
       }
     }
 
@@ -4227,7 +4201,7 @@ public class Home extends Activity {
       weatherMode = mode;
       cachedAsphalt = null;
       lastFrame = SystemClock.uptimeMillis();
-      invalidate();
+      if (getVisibility() == View.VISIBLE && page == 1) invalidate();
     }
 
     void ensureShaders(float w, float h, float cx, float topY, float botY) {
@@ -4260,22 +4234,23 @@ public class Home extends Activity {
           android.graphics.Shader.TileMode.CLAMP);
       cachedSheen = new android.graphics.LinearGradient(
           cx - w * 0.22f, topY, cx + w * 0.22f, botY,
-          new int[]{0x0038BDF8, 0x2B7DD3FC, 0x0038BDF8},
+          new int[]{0x0038BDF8, 0x267DD3FC, 0x0038BDF8},
           new float[]{0f, 0.5f, 1f},
           android.graphics.Shader.TileMode.CLAMP);
       cachedFog = new android.graphics.LinearGradient(
           0f, 0f, 0f, h,
-          new int[]{0x80CBD5E1, 0x5994A3B8, 0x8CE2E8F0},
+          new int[]{0x73CBD5E1, 0x4D94A3B8, 0x80E2E8F0},
           new float[]{0f, 0.5f, 1f},
           android.graphics.Shader.TileMode.CLAMP);
       cachedNightGlow = new android.graphics.LinearGradient(
           0f, 0f, 0f, h,
-          new int[]{0x1438BDF8, 0x00000000, 0x1C38BDF8},
+          new int[]{0x1238BDF8, 0x00000000, 0x1838BDF8},
           new float[]{0f, 0.55f, 1f},
           android.graphics.Shader.TileMode.CLAMP);
     }
 
     @Override protected void onDraw(Canvas cv) {
+      if (getVisibility() != View.VISIBLE || page != 1) return;
       float w = getWidth(), h = getHeight();
       if (w <= 0 || h <= 0) return;
 
@@ -4367,30 +4342,31 @@ public class Home extends Activity {
       snowPeakPath.close();
       cv.drawPath(snowPeakPath, snowPeakPaint);
 
+      // Ay / Güneş göstergesi: ufuk hattının solunda ve dağların üzerinde, çakışmayacak konumda
+      float skyBadgeX = Math.max(dp(34f), w * 0.11f);
+      float skyBadgeY = Math.max(dp(26f), topY - dp(54f));
+      float skyBadgeR = dp(16f);
+      cv.drawCircle(skyBadgeX, skyBadgeY, skyBadgeR, skyBadgeBg);
+      cv.drawCircle(skyBadgeX, skyBadgeY, skyBadgeR, skyBadgeBorder);
+
       skyAccentPaint.setStyle(Paint.Style.FILL);
-      float skyCenterX = cx;
-      float skyCenterY = topY - dp(44f);
       if (headlightGlow) {
-        skyAccentPaint.setColor(0xFFE7F0FA);
-        cv.drawCircle(skyCenterX, skyCenterY, dp(11f), skyAccentPaint);
-        skyAccentPaint.setColor(0xFF101D2D);
-        cv.drawCircle(skyCenterX + dp(5f), skyCenterY - dp(3f), dp(9.5f), skyAccentPaint);
-        skyAccentPaint.setColor(0xBBDCEBFA);
-        cv.drawCircle(w*.36f, topY-dp(62f), dp(1.4f), skyAccentPaint);
-        cv.drawCircle(w*.64f, topY-dp(66f), dp(1.2f), skyAccentPaint);
+        skyAccentPaint.setColor(0xFFF1F5F9);
+        cv.drawCircle(skyBadgeX - dp(1f), skyBadgeY, dp(7.5f), skyAccentPaint);
+        skyAccentPaint.setColor(0xFF0B1120);
+        cv.drawCircle(skyBadgeX + dp(3.2f), skyBadgeY - dp(2.2f), dp(6.2f), skyAccentPaint);
       } else {
-        skyAccentPaint.setColor(0x55FFF0C2);
-        cv.drawCircle(skyCenterX, skyCenterY, dp(22f), skyAccentPaint);
-        skyAccentPaint.setColor(0xFFFFD98A);
-        cv.drawCircle(skyCenterX, skyCenterY, dp(12f), skyAccentPaint);
+        skyAccentPaint.setColor(0xFFFDE047);
+        cv.drawCircle(skyBadgeX, skyBadgeY, dp(6.5f), skyAccentPaint);
         skyAccentPaint.setStyle(Paint.Style.STROKE);
-        skyAccentPaint.setStrokeWidth(dp(2f));
+        skyAccentPaint.setStrokeWidth(dp(1.6f));
+        skyAccentPaint.setColor(0xFFFEF08A);
         for (int ray = 0; ray < 8; ray++) {
           double a = Math.PI * ray / 4.0;
-          float x1 = skyCenterX + (float)Math.cos(a) * dp(16f);
-          float y1 = skyCenterY + (float)Math.sin(a) * dp(16f);
-          float x2 = skyCenterX + (float)Math.cos(a) * dp(21f);
-          float y2 = skyCenterY + (float)Math.sin(a) * dp(21f);
+          float x1 = skyBadgeX + (float) Math.cos(a) * dp(9.0f);
+          float y1 = skyBadgeY + (float) Math.sin(a) * dp(9.0f);
+          float x2 = skyBadgeX + (float) Math.cos(a) * dp(11.8f);
+          float y2 = skyBadgeY + (float) Math.sin(a) * dp(11.8f);
           cv.drawLine(x1, y1, x2, y2, skyAccentPaint);
         }
         skyAccentPaint.setStyle(Paint.Style.FILL);
@@ -4427,28 +4403,25 @@ public class Home extends Activity {
 
       if (weatherMode == FX_RAIN) {
         curbTopFace.setStyle(Paint.Style.FILL);
-        curbTopFace.setColor(headlightGlow ? 0x6655BCEB : 0x9956B4C8);
+        curbTopFace.setColor(headlightGlow ? 0x5555BCEB : 0x8056B4C8);
         for (int side = -1; side <= 1; side += 2) {
-          for (int i = 0; i < 5; i++) {
-            float t = (i * 0.23f + phase * 0.30f) % 1f;
+          for (int i = 0; i < 4; i++) {
+            float t = (i * 0.26f + phase * 0.28f) % 1f;
             float q = roadPerspective(t);
-            float y = roadTopY + (botY-roadTopY) * q;
+            float y = roadTopY + (botY - roadTopY) * q;
             float half = topHalf + (botHalf - topHalf) * q;
-            float x = cx + side * (half + w * (0.055f + 0.075f*q));
-            float pw = dp(7f+13f*q), ph = dp(2.2f+2.2f*q);
-            cv.drawOval(x-pw, y-ph, x+pw, y+ph, curbTopFace);
-            curbContactShadow.setColor(headlightGlow ? 0x6655BCEB : 0x667CE6F6);
-            curbContactShadow.setStrokeWidth(dp(1f+q));
-            cv.drawLine(x-pw*.55f, y, x+pw*.55f, y-dp(1f), curbContactShadow);
+            float x = cx + side * (half + w * (0.055f + 0.075f * q));
+            float pw = dp(5.5f + 9f * q), ph = dp(1.8f + 1.6f * q);
+            cv.drawOval(x - pw, y - ph, x + pw, y + ph, curbTopFace);
           }
         }
       } else if (weatherMode == FX_SNOW || frostyRoad) {
         curbTopFace.setStyle(Paint.Style.STROKE);
-        curbTopFace.setColor(headlightGlow ? 0x6686A9C4 : 0x99FFFFFF);
-        curbTopFace.setStrokeWidth(dp(1.4f));
+        curbTopFace.setColor(headlightGlow ? 0x5586A9C4 : 0x80FFFFFF);
+        curbTopFace.setStrokeWidth(dp(1.2f));
         for (int side = -1; side <= 1; side += 2) {
-          cv.drawLine(cx + side*(topHalf+w*.075f), roadTopY,
-              cx + side*(botHalf+w*.16f), botY, curbTopFace);
+          cv.drawLine(cx + side * (topHalf + w * 0.075f), roadTopY,
+              cx + side * (botHalf + w * 0.16f), botY, curbTopFace);
         }
         curbTopFace.setStyle(Paint.Style.FILL);
       }
@@ -4514,154 +4487,377 @@ public class Home extends Activity {
           float gy = roadTopY + span * q;
           float gx = cx + side * ((topHalf + w * 0.072f) + ((botHalf + w * 0.15f) - (topHalf + w * 0.072f)) * q);
           float gh = dp(3f + 4.5f * q);
-          curbContactShadow.setStrokeWidth(dp(1.1f + 0.9f * q));
-          cv.drawLine(gx, gy, gx - side * dp(1.5f), gy - gh, curbContactShadow);
-          cv.drawLine(gx + side * dp(1.2f), gy, gx + side * dp(2.2f), gy - gh * 0.85f, curbContactShadow);
+          curbContactShadow.setStrokeWidth(dp(1.1f + 1.2f * q));
+          cv.drawLine(gx, gy - gh, gx, gy + gh * 0.4f, curbContactShadow);
         }
 
         curbContactShadow.setColor(0xFF87939B);
       }
 
-      if (weatherMode == FX_SNOW) {
-        curbTopFace.setStyle(Paint.Style.STROKE);
-        curbTopFace.setColor(0x88FFFFFF);
-        for (int side = -1; side <= 1; side += 2) {
-          float rTop = cx + side * (topHalf + w * 0.052f);
-          float rBot = cx + side * (botHalf + w * 0.105f);
-          curbTopFace.setStrokeWidth(dp(1.1f));
-          cv.drawLine(rTop, roadTopY + dp(2.5f), rBot, botY - dp(1f), curbTopFace);
-        }
-        curbTopFace.setStyle(Paint.Style.FILL);
-      }
+      horizonLine.setStrokeWidth(dp(1.2f));
+      cv.drawLine(0f, topY, w, topY, horizonLine);
 
-      horizonLine.setStrokeWidth(dp(2.0f));
-      horizonLine.setColor(0xD6CBD5E1);
-      cv.drawLine(cx - topHalf - w * 0.075f, roadTopY, cx + topHalf + w * 0.075f, roadTopY, horizonLine);
-
-      sideLine.setColor(frostyRoad ? 0xF2E0F2FE : 0xF7FFFFFF);
-      sideLine.setStrokeWidth(dp(3.2f));
-      cv.drawLine(cx - topHalf * 0.93f, roadTopY, cx - botHalf * 0.925f, botY, sideLine);
-      cv.drawLine(cx + topHalf * 0.93f, roadTopY, cx + botHalf * 0.925f, botY, sideLine);
-
-      if (drivingFast) {
-        float rate = (0.36f + effSpeed * 0.11f) * 2.1f;
-        phase = (phase + dt * rate) % 1f;
-      }
-
-      int segments = 6;
-      centerDash.setColor(frostyRoad ? 0xFFF0F9FF : 0xFFF8FAFC);
-      for (int i = 0; i < segments; i++) {
-        float t1 = (i + phase) / (float) segments;
-        float t2 = Math.min(1f, t1 + 0.068f);
-        if (t1 >= 1f) continue;
-
-        float q1 = roadPerspective(t1);
-        float q2 = roadPerspective(t2);
-        float y1 = roadTopY + span * q1;
-        float y2 = roadTopY + span * q2;
-        if (y2 <= y1 + dp(1.5f)) continue;
-
-        centerDash.setStrokeWidth(dp(2.1f + 4.3f * ((q1 + q2) * 0.5f)));
-        centerDash.setAlpha((int) (130 + 125 * ((q1 + q2) * 0.5f)));
-        cv.drawLine(cx, y1, cx, y2, centerDash);
-      }
-
-      String speedText = horizonSpeedText();
-      float textW = horizonSpeedPaint.measureText(speedText);
-      float badgeW = Math.max(dp(116f), textW + dp(34f));
-      float badgeH = dp(40f);
-      float badgeTop = Math.max(dp(6f), topY - badgeH - dp(8f));
-      float badgeBot = badgeTop + badgeH;
+      float badgeW = dp(112f), badgeH = dp(42f);
       float badgeLeft = cx - badgeW * 0.5f;
-      float badgeRight = cx + badgeW * 0.5f;
-      float badgeR = badgeH * 0.5f;
-
-      cv.drawRoundRect(badgeLeft, badgeTop, badgeRight, badgeBot, badgeR, badgeR, horizonBadgeBg);
-      cv.drawRoundRect(badgeLeft, badgeTop, badgeRight, badgeBot, badgeR, badgeR, horizonBadgeBorder);
+      float badgeTop = topY - badgeH * 0.5f;
+      cv.drawRoundRect(badgeLeft, badgeTop, badgeLeft + badgeW, badgeTop + badgeH, dp(12f), dp(12f), horizonBadgeBg);
+      cv.drawRoundRect(badgeLeft, badgeTop, badgeLeft + badgeW, badgeTop + badgeH, dp(12f), dp(12f), horizonBadgeBorder);
 
       horizonSpeedPaint.getFontMetrics(speedFm);
-      float textBaseline = (badgeTop + badgeBot) * 0.5f - (speedFm.ascent + speedFm.descent) * 0.5f;
-      cv.drawText(speedText, cx, textBaseline, horizonSpeedPaint);
+      float textBaseline = badgeTop + badgeH * 0.5f - (speedFm.ascent + speedFm.descent) * 0.5f;
+      cv.drawText(horizonSpeedText(), cx, textBaseline, horizonSpeedPaint);
+
+      sideLine.setStrokeWidth(dp(2.4f));
+      cv.drawLine(cx - topHalf, roadTopY, cx - botHalf, botY, sideLine);
+      cv.drawLine(cx + topHalf, roadTopY, cx + botHalf, botY, sideLine);
+
+      centerDash.setColor(0xF0FFFFFF);
+      int dashCount = 6;
+      for (int i = 0; i < dashCount; i++) {
+        float t0 = (i / (float) dashCount + phase) % 1f;
+        float segLen = 0.085f;
+        float t1 = t0 + segLen;
+
+        float q0 = roadPerspective(t0);
+        float y0 = roadTopY + span * q0;
+        float x0 = cx;
+
+        if (t1 <= 1f) {
+          float q1 = roadPerspective(t1);
+          float y1 = roadTopY + span * q1;
+          centerDash.setStrokeWidth(dp(2.0f + 5.6f * (0.5f * (q0 + q1))));
+          cv.drawLine(x0, y0, cx, y1, centerDash);
+        } else {
+          float qEnd = roadPerspective(1f);
+          float yEnd = roadTopY + span * qEnd;
+          centerDash.setStrokeWidth(dp(2.0f + 5.6f * (0.5f * (q0 + qEnd))));
+          cv.drawLine(x0, y0, cx, yEnd, centerDash);
+
+          float rem = t1 - 1f;
+          float qWrap = roadPerspective(rem);
+          float yWrap = roadTopY + span * qWrap;
+          centerDash.setStrokeWidth(dp(2.0f + 5.6f * (0.5f * (0f + qWrap))));
+          cv.drawLine(cx, roadTopY, cx, yWrap, centerDash);
+        }
+      }
+
+      if (weatherMode == FX_RAIN) {
+        rainPaint.setStrokeWidth(dp(1.2f));
+        for (int i = 0; i < PARTICLE_COUNT; i++) {
+          if (drivingFast) {
+            ry[i] += (0.95f + rspeed[i] * 0.45f) * dt;
+            rx[i] -= (0.20f + 0.06f * rspeed[i]) * dt;
+          }
+          if (ry[i] > 1f) { ry[i] -= 1f; rx[i] = rng.nextFloat(); }
+          if (rx[i] < 0f) rx[i] += 1f;
+          float px = rx[i] * w;
+          float py = ry[i] * h;
+          float dropW = dp(3.0f * rsize[i]);
+          float dropH = dp(11.0f * rsize[i]);
+          cv.drawLine(px, py, px - dropW, py + dropH, rainPaint);
+        }
+      } else if (weatherMode == FX_SNOW) {
+        for (int i = 0; i < PARTICLE_COUNT; i++) {
+          if (drivingFast) {
+            ry[i] += (0.24f + rspeed[i] * 0.14f) * dt;
+            rphase[i] += (1.5f + rspeed[i]) * dt;
+            rx[i] += (float) Math.sin(rphase[i]) * 0.07f * dt;
+          }
+          if (ry[i] > 1f) { ry[i] -= 1f; rx[i] = rng.nextFloat(); }
+          if (rx[i] < 0f) rx[i] += 1f;
+          else if (rx[i] > 1f) rx[i] -= 1f;
+          float px = rx[i] * w;
+          float py = ry[i] * h;
+          float sr = dp(1.2f + rsize[i] * 0.9f);
+          cv.drawCircle(px, py, sr, snowPaint);
+        }
+      } else if (weatherMode == FX_FOG) {
+        fogPaint.setShader(cachedFog);
+        cv.drawRect(0f, 0f, w, h, fogPaint);
+      }
 
       if (headlightGlow) {
         fogPaint.setShader(cachedNightGlow);
         cv.drawRect(0f, 0f, w, h, fogPaint);
-        fogPaint.setShader(null);
       }
 
-      if (weatherMode == FX_FOG) {
-        fogPaint.setShader(cachedFog);
-        cv.drawRect(0f, 0f, w, h, fogPaint);
-        fogPaint.setShader(null);
+      if (drivingFast) {
+        float rate = 0.05f + (effSpeed / 40f) * 1.15f;
+        phase = (phase + rate * dt) % 1f;
       }
 
-      if (weatherMode == FX_RAIN) {
-        for (int i = 0; i < PARTICLE_COUNT; i++) {
-          ry[i] = (ry[i] + dt * (1.28f * rspeed[i] + effSpeed * 0.02f)) % 1f;
-          rx[i] = (rx[i] - dt * 0.16f * rspeed[i] + 1f) % 1f;
-          float x = rx[i] * w;
-          float y = ry[i] * h;
-          float len = dp(11f + 10f * rsize[i]);
-          rainPaint.setStrokeWidth(dp(1.0f + 0.75f * rsize[i]));
-          rainPaint.setAlpha((int) (135 + 95 * (rsize[i] / 1.6f)));
-          cv.drawLine(x, y, x - len * 0.25f, y + len, rainPaint);
+      if ((drivingFast || weatherAnim) && getVisibility() == View.VISIBLE && page == 1) {
+        postInvalidateOnAnimation();
+      }
+    }
+  }
+
+  boolean simMotionActive = false;
+  float simSpeedMps = 0f;
+  boolean testWeatherOverride = false;
+
+  void openSimulationTestMenu() {
+    AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+    b.setTitle("🧪 Sürüş & Efekt Test Menüsü");
+
+    LinearLayout box = new LinearLayout(this);
+    box.setOrientation(LinearLayout.VERTICAL);
+    box.setPadding(dp(20), dp(12), dp(20), dp(16));
+
+    TextView h1 = text(13, MUTED, "sans-serif-medium");
+    h1.setText("PERFORMANS & TEMA MODU");
+    box.addView(h1);
+
+    LinearLayout perfRow = new LinearLayout(this);
+    perfRow.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout.LayoutParams prl = new LinearLayout.LayoutParams(-1, -2);
+    prl.topMargin = dp(8);
+
+    TextView smoothBtn = choice(smoothMode ? "⚡ Akıcı Mod: AÇIK" : "⚡ Akıcı Mod: KAPALI", smoothMode);
+    smoothBtn.setOnClickListener(v -> {
+      smoothMode = !smoothMode;
+      getSharedPreferences("home", MODE_PRIVATE).edit().putBoolean("smooth_mode", smoothMode).apply();
+      smoothBtn.setText(smoothMode ? "⚡ Akıcı Mod: AÇIK" : "⚡ Akıcı Mod: KAPALI");
+      Toast.makeText(this, smoothMode ? "Akıcı kasma koruması aktif" : "Standart animasyon modu aktif", Toast.LENGTH_SHORT).show();
+    });
+    perfRow.addView(smoothBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+
+    String themeLabel = driveNightTestOverride == 1 ? "🌙 Tema: Gece" : (driveNightTestOverride == 0 ? "☀️ Tema: Gündüz" : "🕒 Tema: Otomatik");
+    TextView themeBtn = chip(themeLabel);
+    themeBtn.setOnClickListener(v -> {
+      if (driveNightTestOverride == -1) driveNightTestOverride = 0;
+      else if (driveNightTestOverride == 0) driveNightTestOverride = 1;
+      else driveNightTestOverride = -1;
+      updateClock();
+      themeBtn.setText(driveNightTestOverride == 1 ? "🌙 Tema: Gece" : (driveNightTestOverride == 0 ? "☀️ Tema: Gündüz" : "🕒 Tema: Otomatik"));
+      Toast.makeText(this, "Tema güncellendi: " + themeBtn.getText(), Toast.LENGTH_SHORT).show();
+    });
+    LinearLayout.LayoutParams thl = new LinearLayout.LayoutParams(0, -2, 1f);
+    thl.leftMargin = dp(8);
+    perfRow.addView(themeBtn, thl);
+    box.addView(perfRow, prl);
+
+    TextView h2 = text(13, MUTED, "sans-serif-medium");
+    h2.setText("HAVA & YOL DURUMU");
+    LinearLayout.LayoutParams h2l = new LinearLayout.LayoutParams(-1, -2);
+    h2l.topMargin = dp(14);
+    box.addView(h2, h2l);
+
+    LinearLayout wRow1 = new LinearLayout(this);
+    wRow1.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout.LayoutParams wr1l = new LinearLayout.LayoutParams(-1, -2);
+    wr1l.topMargin = dp(8);
+
+    TextView clearBtn = chip("☀️ Açık");
+    clearBtn.setOnClickListener(v -> applyTestWeather("Açık", RoadMotionView.FX_NONE, false, Glyph.SUN, "18°"));
+    wRow1.addView(clearBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+
+    TextView rainBtn = chip("🌧️ Yağmurlu");
+    rainBtn.setOnClickListener(v -> applyTestWeather("Yağmurlu", RoadMotionView.FX_RAIN, false, Glyph.RAIN, "11°"));
+    LinearLayout.LayoutParams rbl = new LinearLayout.LayoutParams(0, -2, 1f);
+    rbl.leftMargin = dp(8);
+    wRow1.addView(rainBtn, rbl);
+
+    TextView snowBtn = chip("❄️ Karlı");
+    snowBtn.setOnClickListener(v -> applyTestWeather("Karlı", RoadMotionView.FX_SNOW, true, Glyph.SNOW, "-2°"));
+    LinearLayout.LayoutParams sbl = new LinearLayout.LayoutParams(0, -2, 1f);
+    sbl.leftMargin = dp(8);
+    wRow1.addView(snowBtn, sbl);
+    box.addView(wRow1, wr1l);
+
+    LinearLayout wRow2 = new LinearLayout(this);
+    wRow2.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout.LayoutParams wr2l = new LinearLayout.LayoutParams(-1, -2);
+    wr2l.topMargin = dp(8);
+
+    TextView fogBtn = chip("🌫️ Sisli / Buz");
+    fogBtn.setOnClickListener(v -> applyTestWeather("Sisli", RoadMotionView.FX_FOG, true, Glyph.CLOUD, "1°"));
+    wRow2.addView(fogBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+
+    TextView autoWBtn = chip("🌐 Gerçek Hava");
+    autoWBtn.setOnClickListener(v -> {
+      testWeatherOverride = false;
+      lastWeatherAt = 0;
+      if (roadView != null) {
+        roadView.setFrostyRoad(false);
+        roadView.setWeatherMode(RoadMotionView.FX_NONE);
+      }
+      refreshIcingAlertStatus();
+      maybeWeather();
+      Toast.makeText(this, "Gerçek hava durumuna dönüldü", Toast.LENGTH_SHORT).show();
+    });
+    LinearLayout.LayoutParams awl = new LinearLayout.LayoutParams(0, -2, 1f);
+    awl.leftMargin = dp(8);
+    wRow2.addView(autoWBtn, awl);
+    box.addView(wRow2, wr2l);
+
+    TextView h3 = text(13, MUTED, "sans-serif-medium");
+    h3.setText("HIZ SİMÜLASYONU");
+    LinearLayout.LayoutParams h3l = new LinearLayout.LayoutParams(-1, -2);
+    h3l.topMargin = dp(14);
+    box.addView(h3, h3l);
+
+    LinearLayout spdRow = new LinearLayout(this);
+    spdRow.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(-1, -2);
+    spl.topMargin = dp(8);
+
+    TextView stopBtn = chip("0 km/h");
+    stopBtn.setOnClickListener(v -> setSimSpeedKmh(0));
+    spdRow.addView(stopBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+
+    TextView s50Btn = chip("50 km/h");
+    s50Btn.setOnClickListener(v -> setSimSpeedKmh(50));
+    LinearLayout.LayoutParams s50l = new LinearLayout.LayoutParams(0, -2, 1f);
+    s50l.leftMargin = dp(8);
+    spdRow.addView(s50Btn, s50l);
+
+    TextView s110Btn = chip("110 km/h");
+    s110Btn.setOnClickListener(v -> setSimSpeedKmh(110));
+    LinearLayout.LayoutParams s110l = new LinearLayout.LayoutParams(0, -2, 1f);
+    s110l.leftMargin = dp(8);
+    spdRow.addView(s110l, s110l);
+    box.addView(spdRow, spl);
+
+    ScrollView sv = new ScrollView(this);
+    sv.addView(box);
+    b.setView(sv);
+    b.setNegativeButton("Kapat", null);
+    b.show();
+  }
+
+  void applyTestWeather(String label, int fx, boolean icy, int glyphKind, String tempText) {
+    testWeatherOverride = true;
+    if (wSub != null) wSub.setText(label);
+    if (wVal != null) wVal.setText(tempText);
+    if (wIc != null) {
+      wIc.kind = glyphKind;
+      wIc.invalidateSelf();
+    }
+    if (roadView != null) {
+      roadView.setFrostyRoad(icy);
+      roadView.setWeatherMode(fx);
+      if (page == 1) roadView.invalidate();
+    }
+    refreshIcingAlertStatus();
+    Toast.makeText(this, "Hava durumu: " + label, Toast.LENGTH_SHORT).show();
+  }
+
+  void setSimSpeedKmh(int kmh) {
+    if (kmh <= 0) {
+      simMotionActive = false;
+      simSpeedMps = 0f;
+      if (roadView != null) roadView.setSpeedMps(0f);
+      showSpeed();
+      loadCarImage();
+      Toast.makeText(this, "Hız simülasyonu durduruldu (0 km/h)", Toast.LENGTH_SHORT).show();
+      return;
+    }
+    simMotionActive = true;
+    simSpeedMps = kmh / 3.6f;
+    if (roadView != null) roadView.setSpeedMps(simSpeedMps);
+    showSpeed();
+    loadCarImage();
+    Toast.makeText(this, "Simülasyon hızı: " + kmh + " km/h", Toast.LENGTH_SHORT).show();
+  }
+
+  void refreshIcingAlertStatus() {
+    if (weatherAlertView == null) return;
+    String wText = wSub != null && wSub.getText() != null ? wSub.getText().toString().toLowerCase(Locale.ROOT) : "";
+    String vText = wVal != null && wVal.getText() != null ? wVal.getText().toString() : "";
+    boolean coldTemp = false;
+    try {
+      String numPart = vText.replaceAll("[^0-9\\-].*", "");
+      if (!numPart.isEmpty()) coldTemp = Integer.parseInt(numPart) <= 2;
+    } catch (Exception ignored) {}
+    boolean icy = (roadView != null && roadView.frostyRoad)
+        || coldTemp
+        || wText.contains("kar") || wText.contains("buz") || wText.contains("don")
+        || wText.contains("sis") || wText.contains("snow") || wText.contains("ice") || wText.contains("fog");
+    if (icy) {
+      weatherAlertView.setVisibility(View.VISIBLE);
+      weatherAlertView.setText("⚠ Buzlanma / Kaygan Zemin Uyarısı");
+    } else {
+      weatherAlertView.setVisibility(View.GONE);
+    }
+  }
+
+  void syncWeatherIconKind(String lowerCond) {
+    if (wIc == null) return;
+    int nextKind = Glyph.CLOUD;
+    if (lowerCond.contains("kar") || lowerCond.contains("snow") || lowerCond.contains("sleet")) nextKind = Glyph.SNOW;
+    else if (lowerCond.contains("yağmur") || lowerCond.contains("sağanak") || lowerCond.contains("çise") || lowerCond.contains("fırtına")
+        || lowerCond.contains("rain") || lowerCond.contains("drizzle") || lowerCond.contains("shower") || lowerCond.contains("thunder")) nextKind = Glyph.RAIN;
+    else if (lowerCond.contains("açık") || lowerCond.contains("güneş") || lowerCond.contains("clear") || lowerCond.contains("sun")) nextKind = Glyph.SUN;
+    if (wIc.kind != nextKind) {
+      wIc.kind = nextKind;
+      wIc.invalidateSelf();
+    }
+  }
+
+  void enlargeWifiBluetoothIcons(View rootView) {
+    if (rootView == null) return;
+    if (rootView instanceof ImageView) {
+      ImageView iv = (ImageView) rootView;
+      Drawable d = iv.getDrawable();
+      if (d != null && (d == wifiIc || d == btIc || d == wIc)) {
+        ViewGroup.LayoutParams lp = iv.getLayoutParams();
+        if (lp != null && lp.width > 0 && lp.height > 0) {
+          int target = dp(82);
+          if (lp.width != target || lp.height != target) {
+            lp.width = target;
+            lp.height = target;
+            iv.setLayoutParams(lp);
+          }
         }
-      } else if (weatherMode == FX_SNOW) {
-        float timeSec = now / 1000f;
-        for (int i = 0; i < PARTICLE_COUNT; i++) {
-          ry[i] = (ry[i] + dt * (0.20f * rspeed[i] + effSpeed * 0.004f)) % 1f;
-          float sway = (float) Math.sin(timeSec * 1.85f + rphase[i]) * dp(9f);
-          float x = (rx[i] * w + sway + w) % w;
-          float y = ry[i] * h;
-          float rad = dp(2.0f + 2.2f * rsize[i]);
-          snowHaloPaint.setAlpha((int) (45 + 35 * (rsize[i] / 1.6f)));
-          snowPaint.setAlpha((int) (195 + 60 * (rsize[i] / 1.6f)));
-          cv.drawCircle(x, y, rad * 1.8f, snowHaloPaint);
-          cv.drawCircle(x, y, rad, snowPaint);
-        }
+        iv.setPadding(dp(14), dp(14), dp(14), dp(14));
       }
-
-      if (drivingFast || weatherAnim) postInvalidateOnAnimation();
+    }
+    if (rootView instanceof ViewGroup) {
+      ViewGroup vg = (ViewGroup) rootView;
+      for (int i = 0; i < vg.getChildCount(); i++) enlargeWifiBluetoothIcons(vg.getChildAt(i));
     }
   }
 
   static class NavStep {
-    final GeoPoint point;
     final String instruction;
-    final double distanceMeters;
-    NavStep(GeoPoint point, String instruction, double distanceMeters) {
-      this.point = point;
+    final double lat, lon;
+    NavStep(String instruction, double lat, double lon) {
       this.instruction = instruction;
-      this.distanceMeters = distanceMeters;
+      this.lat = lat;
+      this.lon = lon;
     }
   }
 
   GeoPoint getSavedHomePoint() {
     SharedPreferences sp = getSharedPreferences("home", MODE_PRIVATE);
-    if (!sp.contains("saved_home_lat") || !sp.contains("saved_home_lon")) return null;
-    double lat = Double.longBitsToDouble(sp.getLong("saved_home_lat", 0L));
-    double lon = Double.longBitsToDouble(sp.getLong("saved_home_lon", 0L));
-    if (Math.abs(lat) < 0.0001 && Math.abs(lon) < 0.0001) return null;
-    return new GeoPoint(lat, lon);
+    if (!sp.contains("home_lat") || !sp.contains("home_lon")) return null;
+    try {
+      double lat = Double.parseDouble(sp.getString("home_lat", ""));
+      double lon = Double.parseDouble(sp.getString("home_lon", ""));
+      return new GeoPoint(lat, lon);
+    } catch (Exception ignored) {
+      return null;
+    }
   }
 
   String getSavedHomeLabel() {
-    return getSharedPreferences("home", MODE_PRIVATE).getString("saved_home_label", "Evim");
+    String lbl = getSharedPreferences("home", MODE_PRIVATE).getString("home_label", "Evim");
+    return (lbl == null || lbl.trim().isEmpty()) ? "Evim" : lbl.trim();
   }
 
   void saveCurrentLocationAsHome() {
-    GeoPoint gp = lastLoc != null ? new GeoPoint(lastLoc.getLatitude(), lastLoc.getLongitude())
-        : (map != null && map.getMapCenter() != null ? new GeoPoint(map.getMapCenter().getLatitude(), map.getMapCenter().getLongitude()) : null);
-    if (gp == null) {
-      Toast.makeText(this, "Konum bulunamadı", Toast.LENGTH_SHORT).show();
+    GeoPoint pt = lastLoc != null ? new GeoPoint(lastLoc) : (map != null ? (GeoPoint) map.getMapCenter() : null);
+    if (pt == null) {
+      Toast.makeText(this, "Konum bilgisi henüz alınamadı", Toast.LENGTH_SHORT).show();
       return;
     }
-    String label = street != null && street.getText() != null ? street.getText().toString().trim() : "Evim";
-    if (label.isEmpty() || label.contains("GPS")) label = "Evim";
+    String streetTxt = street != null && street.getText() != null ? street.getText().toString().trim() : "";
+    String label = (streetTxt.isEmpty() || streetTxt.contains("GPS") || streetTxt.contains("Aranıyor")) ? "Evim" : ("Evim · " + streetTxt);
     getSharedPreferences("home", MODE_PRIVATE).edit()
-        .putLong("saved_home_lat", Double.doubleToRawLongBits(gp.getLatitude()))
-        .putLong("saved_home_lon", Double.doubleToRawLongBits(gp.getLongitude()))
-        .putString("saved_home_label", label)
+        .putString("home_lat", Double.toString(pt.getLatitude()))
+        .putString("home_lon", Double.toString(pt.getLongitude()))
+        .putString("home_label", label)
         .apply();
     refreshHomeMarkerOnMap();
     Toast.makeText(this, "Ev konumu kaydedildi: " + label, Toast.LENGTH_SHORT).show();
@@ -4670,7 +4866,7 @@ public class Home extends Activity {
   void refreshHomeMarkerOnMap() {
     if (map == null) return;
     if (homeMapMarker != null) {
-      try { map.getOverlays().remove(homeMapMarker); } catch (Exception ignored) {}
+      map.getOverlays().remove(homeMapMarker);
       homeMapMarker = null;
     }
     GeoPoint hp = getSavedHomePoint();
@@ -4678,114 +4874,18 @@ public class Home extends Activity {
       map.invalidate();
       return;
     }
-    homeMapMarker = new org.osmdroid.views.overlay.Marker(map);
-    homeMapMarker.setPosition(hp);
-    homeMapMarker.setTitle("🏠 " + getSavedHomeLabel());
-    homeMapMarker.setAnchor(org.osmdroid.views.overlay.Marker.ANCHOR_CENTER, org.osmdroid.views.overlay.Marker.ANCHOR_CENTER);
-    try {
-      int sz = dp(44);
-      Bitmap bm = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888);
-      Canvas cv = new Canvas(bm);
-      HomeHouse houseDrawable = new HomeHouse(true);
-      houseDrawable.setBounds(0, 0, sz, sz);
-      houseDrawable.draw(cv);
-      homeMapMarker.setIcon(new android.graphics.drawable.BitmapDrawable(getResources(), bm));
-    } catch (Exception ignored) {}
-    map.getOverlays().add(homeMapMarker);
-    map.invalidate();
-  }
-
-  boolean isNavVoiceEnabled() {
-    return getSharedPreferences("home", MODE_PRIVATE).getBoolean("nav_voice_enabled", true);
-  }
-
-  void setNavVoiceEnabled(boolean enabled) {
-    getSharedPreferences("home", MODE_PRIVATE).edit().putBoolean("nav_voice_enabled", enabled).apply();
-    if (!enabled && navTts != null) {
-      try { navTts.stop(); } catch (Exception ignored) {}
-    }
-    updateNavVoiceButton();
-  }
-
-  void updateNavVoiceButton() {
-    if (navVoiceToggleTv == null) return;
-    boolean on = isNavVoiceEnabled();
-    navVoiceToggleTv.setText(on ? "🔊 Ses Açık" : "🔇 Ses Kapalı");
-    GradientDrawable bg = new GradientDrawable();
-    bg.setColor(on ? 0xFF0369A1 : 0xFF334155);
-    bg.setCornerRadius(dp(12));
-    navVoiceToggleTv.setBackground(bg);
-  }
-
-  void speakNavTurkish(String text) {
-    if (text == null || text.trim().isEmpty()) return;
-    if (!isNavVoiceEnabled()) return;
-    long now = SystemClock.elapsedRealtime();
-    if (text.equals(lastNavSpoken) && now - lastNavVoiceMs < 12000L) return;
-    lastNavSpoken = text;
-    lastNavVoiceMs = now;
-    if (navTts == null) {
-      navTts = new android.speech.tts.TextToSpeech(getApplicationContext(), status -> {
-        if (status == android.speech.tts.TextToSpeech.SUCCESS) {
-          navTtsReady = true;
-          try { navTts.setLanguage(new Locale("tr", "TR")); } catch (Exception ignored) {}
-          try { navTts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "kesh_nav"); } catch (Exception ignored) {}
-        }
-      });
-      return;
-    }
-    if (navTtsReady) {
-      try { navTts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "kesh_nav"); } catch (Exception ignored) {}
-    }
-  }
-
-  void ensureNavBanner() {
-    if (navBannerBox != null || mapBox == null) return;
-    navBannerBox = new LinearLayout(this);
-    navBannerBox.setOrientation(LinearLayout.HORIZONTAL);
-    navBannerBox.setGravity(Gravity.CENTER_VERTICAL);
-    navBannerBox.setPadding(dp(16), dp(10), dp(12), dp(10));
-    GradientDrawable bg = new GradientDrawable();
-    bg.setColor(0xEE0F172A);
-    bg.setStroke(dp(1.5f), 0xFF38BDF8);
-    bg.setCornerRadius(dp(16));
-    navBannerBox.setBackground(bg);
-    navBannerBox.setElevation(dp(10));
-
-    navBannerTv = text(17, 0xFFF8FAFC, "sans-serif-medium");
-    navBannerTv.setSingleLine(true);
-    navBannerTv.setEllipsize(TextUtils.TruncateAt.END);
-    navBannerBox.addView(navBannerTv, new LinearLayout.LayoutParams(0, -2, 1f));
-
-    navVoiceToggleTv = text(14, 0xFFFFFFFF, "sans-serif-medium");
-    navVoiceToggleTv.setPadding(dp(12), dp(8), dp(12), dp(8));
-    press(navVoiceToggleTv);
-    navVoiceToggleTv.setOnClickListener(v -> {
-      boolean next = !isNavVoiceEnabled();
-      setNavVoiceEnabled(next);
-      Toast.makeText(this, next ? "Sesli yönlendirme açıldı" : "Sesli yönlendirme kapatıldı", Toast.LENGTH_SHORT).show();
+    org.osmdroid.views.overlay.Marker m = new org.osmdroid.views.overlay.Marker(map);
+    m.setPosition(hp);
+    m.setTitle(getSavedHomeLabel());
+    m.setAnchor(org.osmdroid.views.overlay.Marker.ANCHOR_CENTER, org.osmdroid.views.overlay.Marker.ANCHOR_CENTER);
+    m.setIcon(new HomeHouse(true));
+    m.setOnMarkerClickListener((marker, mapView) -> {
+      startNavigationToPoint(hp, getSavedHomeLabel());
+      return true;
     });
-    LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-2, -2);
-    vlp.leftMargin = dp(8);
-    navBannerBox.addView(navVoiceToggleTv, vlp);
-    updateNavVoiceButton();
-
-    navCancelTv = text(14, 0xFFFFFFFF, "sans-serif-medium");
-    navCancelTv.setText("✕ İptal");
-    navCancelTv.setPadding(dp(12), dp(8), dp(12), dp(8));
-    GradientDrawable cBg = new GradientDrawable();
-    cBg.setColor(0xFF991B1B);
-    cBg.setCornerRadius(dp(12));
-    navCancelTv.setBackground(cBg);
-    press(navCancelTv);
-    navCancelTv.setOnClickListener(v -> clearNavRoute());
-    LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
-    clp.leftMargin = dp(8);
-    navBannerBox.addView(navCancelTv, clp);
-
-    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
-    lp.setMargins(dp(14), dp(46), dp(126), 0);
-    mapBox.addView(navBannerBox, lp);
+    homeMapMarker = m;
+    map.getOverlays().add(m);
+    map.invalidate();
   }
 
   void clearNavRoute() {
@@ -4793,46 +4893,99 @@ public class Home extends Activity {
     navTargetLabel = "";
     navSteps.clear();
     navStepIdx = 0;
-    if (navRouteLine != null && map != null) {
-      try { map.getOverlays().remove(navRouteLine); } catch (Exception ignored) {}
+    lastNavSpoken = "";
+    if (map != null && navRouteLine != null) {
+      map.getOverlays().remove(navRouteLine);
       navRouteLine = null;
       map.invalidate();
     }
     if (navBannerBox != null) navBannerBox.setVisibility(View.GONE);
-    if (navTts != null) { try { navTts.stop(); } catch (Exception ignored) {} }
   }
 
-  String formatTurkishManeuver(String type, String modifier, String roadName) {
-    String road = (roadName != null && !roadName.trim().isEmpty()) ? " (" + roadName.trim() + ")" : "";
-    if ("arrive".equals(type)) return "Hedefe ulaştınız" + road;
-    if ("depart".equals(type)) return "Yola çıkın" + road;
-    if ("roundabout".equals(type) || "rotary".equals(type)) return "Dönel kavşağa girin" + road;
-    if (modifier != null) {
-      if (modifier.contains("sharp left")) return "Keskin sola dönün" + road;
-      if (modifier.contains("slight left")) return "Hafif sola yönelin" + road;
-      if (modifier.contains("left")) return "Sola dönün" + road;
-      if (modifier.contains("sharp right")) return "Keskin sağa dönün" + road;
-      if (modifier.contains("slight right")) return "Hafif sağa yönelin" + road;
-      if (modifier.contains("right")) return "Sağa dönün" + road;
-      if (modifier.contains("uturn")) return "U dönüşü yapın" + road;
+  void ensureNavBannerUi() {
+    if (navBannerBox != null || mapBox == null) return;
+    LinearLayout box = new LinearLayout(this);
+    box.setOrientation(LinearLayout.HORIZONTAL);
+    box.setGravity(Gravity.CENTER_VERTICAL);
+    box.setPadding(dp(14), dp(10), dp(10), dp(10));
+    GradientDrawable bg = new GradientDrawable();
+    bg.setColor(0xEE090D16);
+    bg.setCornerRadius(dp(16));
+    bg.setStroke(dp(1.5f), 0x8838BDF8);
+    box.setBackground(bg);
+    box.setElevation(dp(8));
+    box.setVisibility(View.GONE);
+
+    TextView tv = text(15, TXT, "sans-serif-medium");
+    tv.setMaxLines(2);
+    tv.setEllipsize(TextUtils.TruncateAt.END);
+    box.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
+
+    boolean voiceOn = getSharedPreferences("home", MODE_PRIVATE).getBoolean("nav_voice_on", true);
+    TextView vBtn = text(13, voiceOn ? 0xFF38BDF8 : MUTED, "sans-serif-medium");
+    vBtn.setText(voiceOn ? "🔊 Sesli" : "🔇 Sessiz");
+    vBtn.setPadding(dp(10), dp(6), dp(10), dp(6));
+    vBtn.setOnClickListener(v -> {
+      boolean cur = getSharedPreferences("home", MODE_PRIVATE).getBoolean("nav_voice_on", true);
+      boolean next = !cur;
+      getSharedPreferences("home", MODE_PRIVATE).edit().putBoolean("nav_voice_on", next).apply();
+      vBtn.setText(next ? "🔊 Sesli" : "🔇 Sessiz");
+      vBtn.setTextColor(next ? 0xFF38BDF8 : MUTED);
+      if (next) speakNavInstruction(tv.getText().toString(), true);
+    });
+    box.addView(vBtn);
+
+    TextView cBtn = text(15, 0xFFFDA4AF, "sans-serif-medium");
+    cBtn.setText("✕");
+    cBtn.setPadding(dp(10), dp(6), dp(6), dp(6));
+    cBtn.setOnClickListener(v -> clearNavRoute());
+    box.addView(cBtn);
+
+    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
+    lp.setMargins(dp(14), dp(80), dp(14), 0);
+    mapBox.addView(box, lp);
+    navBannerBox = box;
+    navBannerTv = tv;
+    navVoiceToggleTv = vBtn;
+    navCancelTv = cBtn;
+  }
+
+  void speakNavInstruction(String textToSpeak, boolean force) {
+    if (textToSpeak == null || textToSpeak.trim().isEmpty()) return;
+    if (!getSharedPreferences("home", MODE_PRIVATE).getBoolean("nav_voice_on", true)) return;
+    long now = SystemClock.elapsedRealtime();
+    if (!force && textToSpeak.equals(lastNavSpoken) && now - lastNavVoiceMs < 14000L) return;
+    lastNavSpoken = textToSpeak;
+    lastNavVoiceMs = now;
+    if (navTts == null) {
+      try {
+        navTts = new android.speech.tts.TextToSpeech(getApplicationContext(), status -> {
+          if (status == android.speech.tts.TextToSpeech.SUCCESS && navTts != null) {
+            navTts.setLanguage(new Locale("tr", "TR"));
+            navTtsReady = true;
+            navTts.speak(lastNavSpoken, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nav_" + SystemClock.elapsedRealtime());
+          }
+        });
+      } catch (Exception ignored) {}
+      return;
     }
-    return "Düz devam edin" + road;
+    if (navTtsReady) {
+      try {
+        navTts.speak(textToSpeak, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nav_" + now);
+      } catch (Exception ignored) {}
+    }
   }
 
   void searchAndNavigateQuery(final String query) {
-    if (query == null || query.trim().isEmpty()) return;
-    final String q = query.trim();
-    lastSpokenNavQuery = q;
-    ensureNavBanner();
-    navBannerBox.setVisibility(View.VISIBLE);
-    navBannerTv.setText("🔍 Aranıyor: " + q);
+    final GeoPoint origin = lastLoc != null ? new GeoPoint(lastLoc) : (map != null ? (GeoPoint) map.getMapCenter() : new GeoPoint(39.9208, 32.8541));
+    Toast.makeText(this, "'" + query + "' aranıyor...", Toast.LENGTH_SHORT).show();
     new Thread(() -> {
-      GeoPoint found = null;
-      String foundLabel = q;
+      GeoPoint foundPt = null;
+      String foundLabel = query;
       try {
-        URL u = new URL("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=tr&q="
-            + java.net.URLEncoder.encode(q, "UTF-8"));
-        HttpURLConnection c = (HttpURLConnection) u.openConnection();
+        String encoded = java.net.URLEncoder.encode(query, "UTF-8");
+        String urlStr = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=tr&q=" + encoded;
+        HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
         c.setRequestProperty("User-Agent", USER_AGENT);
         c.setConnectTimeout(8000);
         c.setReadTimeout(8000);
@@ -4840,138 +4993,155 @@ public class Home extends Activity {
         try (InputStream in = c.getInputStream(); Scanner sc = new Scanner(in, "UTF-8").useDelimiter("\\A")) {
           body = sc.hasNext() ? sc.next() : "[]";
         }
-        JSONArray a = new JSONArray(body);
-        if (a.length() > 0) {
-          JSONObject o = a.getJSONObject(0);
-          found = new GeoPoint(Double.parseDouble(o.getString("lat")), Double.parseDouble(o.getString("lon")));
-          String dn = o.optString("name", "");
-          if (dn.isEmpty()) dn = o.optString("display_name", q).split(",")[0];
-          foundLabel = dn;
+        JSONArray arr = new JSONArray(body);
+        if (arr.length() > 0) {
+          JSONObject obj = arr.getJSONObject(0);
+          double lat = obj.getDouble("lat");
+          double lon = obj.getDouble("lon");
+          foundPt = new GeoPoint(lat, lon);
+          String dn = obj.optString("display_name", query);
+          foundLabel = dn.split(",")[0].trim();
+          if (foundLabel.isEmpty()) foundLabel = query;
         }
       } catch (Exception ignored) {}
 
-      if (found == null) {
-        try {
-          if (Geocoder.isPresent()) {
-            List<Address> list = new Geocoder(this, new Locale("tr", "TR")).getFromLocationName(q, 1);
-            if (list != null && !list.isEmpty()) {
-              Address ad = list.get(0);
-              found = new GeoPoint(ad.getLatitude(), ad.getLongitude());
-              if (ad.getFeatureName() != null) foundLabel = ad.getFeatureName();
-            }
-          }
-        } catch (Exception ignored) {}
-      }
-
-      final GeoPoint target = found;
-      final String targetName = foundLabel;
-      ui.post(() -> {
+      final GeoPoint target = foundPt;
+      final String label = foundLabel;
+      runOnUiThread(() -> {
         if (target == null) {
-          navBannerTv.setText("❌ Konum bulunamadı: " + q);
-          Toast.makeText(this, "Konum bulunamadı: " + q, Toast.LENGTH_LONG).show();
+          Toast.makeText(this, "Konum bulunamadı: " + query, Toast.LENGTH_LONG).show();
           return;
         }
-        startNavigationToPoint(target, targetName);
+        startNavigationToPoint(target, label);
       });
     }).start();
   }
 
-  void startNavigationToPoint(final GeoPoint target, final String label) {
-    if (target == null || map == null) return;
-    navTargetPt = target;
-    navTargetLabel = (label == null || label.trim().isEmpty()) ? "Hedef" : label.trim();
-    ensureNavBanner();
-    navBannerBox.setVisibility(View.VISIBLE);
-    navBannerTv.setText("🧭 Rota hesaplanıyor: " + navTargetLabel);
+  String translateManeuverTr(String type, String modifier, String roadName) {
+    String road = (roadName != null && !roadName.trim().isEmpty()) ? (" (" + roadName.trim() + " yönünde)") : "";
+    String mod = modifier == null ? "" : modifier.toLowerCase(Locale.ROOT);
+    if ("arrive".equals(type)) return "Hedefe vardınız";
+    if ("depart".equals(type)) return "Yola çıkın" + road;
+    if ("roundabout".equals(type) || "rotary".equals(type)) return "Kavşağa girin" + road;
+    if (mod.contains("sharp left")) return "Keskin sola dönün" + road;
+    if (mod.contains("slight left")) return "Hafif sola dönün" + road;
+    if (mod.contains("left")) return "Sola dönün" + road;
+    if (mod.contains("sharp right")) return "Keskin sağa dönün" + road;
+    if (mod.contains("slight right")) return "Hafif sağa dönün" + road;
+    if (mod.contains("right")) return "Sağa dönün" + road;
+    if (mod.contains("uturn")) return "U dönüşü yapın" + road;
+    return "Düz devam edin" + road;
+  }
 
-    GeoPoint origin = lastLoc != null ? new GeoPoint(lastLoc.getLatitude(), lastLoc.getLongitude())
-        : (map.getMapCenter() != null ? new GeoPoint(map.getMapCenter().getLatitude(), map.getMapCenter().getLongitude()) : null);
-    if (origin == null) {
-      navBannerTv.setText("📍 GPS konumu bekleniyor...");
-      return;
+  void startNavigationToPoint(final GeoPoint dest, final String label) {
+    final GeoPoint start = lastLoc != null ? new GeoPoint(lastLoc) : (map != null ? (GeoPoint) map.getMapCenter() : new GeoPoint(39.9208, 32.8541));
+    navTargetPt = dest;
+    navTargetLabel = label;
+    ensureNavBannerUi();
+    if (navBannerBox != null && navBannerTv != null) {
+      navBannerBox.setVisibility(View.VISIBLE);
+      navBannerTv.setText("🧭 " + label + " için rota hesaplanıyor...");
+    }
+    showPage(0);
+    following = false;
+    if (map != null) {
+      map.getController().animateTo(dest);
     }
 
-    final GeoPoint startPt = origin;
-    final String routePref = getSharedPreferences("home", MODE_PRIVATE).getString("route_provider", "auto");
     new Thread(() -> {
-      List<GeoPoint> routePts = new ArrayList<>();
-      List<NavStep> parsedSteps = new ArrayList<>();
-      String usedEngine = fetchRouteWithFallback(routePref, startPt, target, routePts, parsedSteps);
+      final List<GeoPoint> pts = new ArrayList<>();
+      final List<NavStep> steps = new ArrayList<>();
+      String usedEngine = "";
+      ServerDef chosen = findRouteServerById(getSharedPreferences("home", MODE_PRIVATE).getString("route_provider", "auto"));
 
-      if (routePts.size() < 2) {
-        routePts.clear();
-        routePts.add(startPt);
-        routePts.add(target);
-        parsedSteps.clear();
-        parsedSteps.add(new NavStep(target, navTargetLabel + " yönüne ilerleyin", startPt.distanceToAsDouble(target)));
-        usedEngine = "Kuş Uçuşu";
+      List<ServerDef> candidates = new ArrayList<>();
+      if ("auto".equals(chosen.type)) {
+        for (ServerDef cand : allVisibleRouteServers()) {
+          if (!"auto".equals(cand.type)) candidates.add(cand);
+        }
+      } else {
+        candidates.add(chosen);
       }
 
-      final List<GeoPoint> finalPts = routePts;
-      final List<NavStep> finalSteps = parsedSteps;
-      final String engineTag = usedEngine;
-      ui.post(() -> {
-        if (navRouteLine != null) {
-          try { map.getOverlays().remove(navRouteLine); } catch (Exception ignored) {}
+      for (ServerDef cand : candidates) {
+        pts.clear();
+        steps.clear();
+        boolean ok = false;
+        if ("osrm".equals(cand.type)) {
+          ok = tryOsrmRoute(cand.url, start, dest, pts, steps);
+        } else if ("valhalla".equals(cand.type)) {
+          ok = tryValhallaUrl(cand.url, start, dest, pts, steps);
+        } else if ("brouter".equals(cand.type)) {
+          ok = tryBrouterUrl(cand.url, start, dest, pts, steps);
         }
-        navRouteLine = new org.osmdroid.views.overlay.Polyline(map);
-        navRouteLine.setPoints(finalPts);
-        navRouteLine.getOutlinePaint().setColor(0xFF0284C7);
-        navRouteLine.getOutlinePaint().setStrokeWidth(dp(8));
-        navRouteLine.getOutlinePaint().setStrokeCap(Paint.Cap.ROUND);
-        navRouteLine.getOutlinePaint().setStrokeJoin(Paint.Join.ROUND);
-        map.getOverlays().add(navRouteLine);
-        map.invalidate();
+        if (ok && !pts.isEmpty()) {
+          usedEngine = cand.name;
+          break;
+        }
+      }
+
+      if (pts.isEmpty()) {
+        pts.add(start);
+        pts.add(dest);
+        steps.add(new NavStep(label + " yönünde düz ilerleyin", dest.getLatitude(), dest.getLongitude()));
+        usedEngine = "Direkt Hat";
+      }
+
+      final String engineFinal = usedEngine;
+      runOnUiThread(() -> {
+        if (map == null) return;
+        if (navRouteLine != null) {
+          map.getOverlays().remove(navRouteLine);
+          navRouteLine = null;
+        }
+        org.osmdroid.views.overlay.Polyline line = new org.osmdroid.views.overlay.Polyline(map);
+        line.setPoints(pts);
+        line.setWidth(dp(7f));
+        line.setColor(0xFF2563EB);
+        navRouteLine = line;
+        map.getOverlays().add(line);
+        refreshHomeMarkerOnMap();
 
         navSteps.clear();
-        navSteps.addAll(finalSteps);
+        navSteps.addAll(steps);
         navStepIdx = 0;
+        lastNavSpoken = "";
 
-        String firstInst = navSteps.isEmpty() ? (navTargetLabel + " rotası hazır") : navSteps.get(0).instruction;
-        navBannerTv.setText("🧭 [" + engineTag + "] " + firstInst);
-        speakNavTurkish(navTargetLabel + " için rota oluşturuldu. " + firstInst);
+        double totalMeters = 0;
+        for (int i = 1; i < pts.size(); i++) totalMeters += pts.get(i - 1).distanceToAsDouble(pts.get(i));
+        String distStr = totalMeters >= 1000 ? String.format(Locale.US, "%.1f km", totalMeters / 1000.0) : (Math.round(totalMeters) + " m");
+        String firstStep = !navSteps.isEmpty() ? navSteps.get(0).instruction : (label + " yönüne ilerleyin");
+        String bannerText = "🧭 " + label + " (" + distStr + " · " + engineFinal + ") · " + firstStep;
+
+        ensureNavBannerUi();
+        if (navBannerBox != null && navBannerTv != null) {
+          navBannerBox.setVisibility(View.VISIBLE);
+          navBannerTv.setText(bannerText);
+        }
+        try {
+          BoundingBox bb = BoundingBox.fromGeoPoints(pts);
+          map.zoomToBoundingBox(bb, true, dp(64));
+        } catch (Exception ignored) {
+          map.getController().setCenter(dest);
+        }
+        map.invalidate();
+        speakNavInstruction(firstStep, true);
       });
     }).start();
   }
 
-  String fetchRouteWithFallback(String pref, GeoPoint startPt, GeoPoint target,
-                                List<GeoPoint> routePts, List<NavStep> parsedSteps) {
-    List<ServerDef> ordered = new ArrayList<>();
-    if (!"auto".equals(pref)) {
-      ordered.add(findRouteServerById(pref));
-    }
-    for (ServerDef s : allVisibleRouteServers()) {
-      if ("auto".equals(s.type)) continue;
-      boolean exists = false;
-      for (ServerDef ex : ordered) if (ex.id.equals(s.id)) { exists = true; break; }
-      if (!exists) ordered.add(s);
-    }
-    for (ServerDef s : ordered) {
-      routePts.clear();
-      parsedSteps.clear();
-      if ("osrm".equals(s.type)) {
-        String base = s.url.endsWith("/") ? s.url : (s.url + "/");
-        if (tryOsrmBaseUrl(base, startPt, target, routePts, parsedSteps)) return s.name;
-      } else if ("valhalla".equals(s.type)) {
-        if (tryValhallaUrl(s.url, startPt, target, routePts, parsedSteps)) return s.name;
-      } else if ("brouter".equals(s.type)) {
-        if (tryBrouterUrl(s.url, startPt, target, routePts, parsedSteps)) return s.name;
-      }
-    }
-    return "Yedek";
-  }
-
-  boolean tryOsrmBaseUrl(String baseUrl, GeoPoint startPt, GeoPoint target,
-                         List<GeoPoint> routePts, List<NavStep> parsedSteps) {
+  boolean tryOsrmRoute(String baseUrl, GeoPoint start, GeoPoint dest, List<GeoPoint> outPts, List<NavStep> outSteps) {
     HttpURLConnection c = null;
     try {
-      String uStr = String.format(Locale.US,
+      String base = baseUrl.endsWith("/") ? baseUrl : (baseUrl + "/");
+      String routeUrl = String.format(Locale.US,
           "%s%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=true",
-          baseUrl, startPt.getLongitude(), startPt.getLatitude(), target.getLongitude(), target.getLatitude());
-      c = (HttpURLConnection) new URL(uStr).openConnection();
+          base, start.getLongitude(), start.getLatitude(), dest.getLongitude(), dest.getLatitude());
+      c = (HttpURLConnection) new URL(routeUrl).openConnection();
       c.setRequestProperty("User-Agent", USER_AGENT);
-      c.setConnectTimeout(6500);
-      c.setReadTimeout(7500);
+      c.setRequestProperty("Connection", "close");
+      c.setConnectTimeout(7500);
+      c.setReadTimeout(8500);
       if (c.getResponseCode() != 200) return false;
       String body;
       try (InputStream in = c.getInputStream(); Scanner sc = new Scanner(in, "UTF-8").useDelimiter("\\A")) {
@@ -4981,32 +5151,34 @@ public class Home extends Activity {
       JSONArray routes = j.optJSONArray("routes");
       if (routes == null || routes.length() == 0) return false;
       JSONObject r0 = routes.getJSONObject(0);
-      JSONArray coords = r0.getJSONObject("geometry").getJSONArray("coordinates");
+      JSONObject geom = r0.optJSONObject("geometry");
+      JSONArray coords = geom != null ? geom.optJSONArray("coordinates") : null;
+      if (coords == null || coords.length() == 0) return false;
       for (int i = 0; i < coords.length(); i++) {
-        JSONArray pt = coords.getJSONArray(i);
-        routePts.add(new GeoPoint(pt.getDouble(1), pt.getDouble(0)));
+        JSONArray pair = coords.getJSONArray(i);
+        outPts.add(new GeoPoint(pair.getDouble(1), pair.getDouble(0)));
       }
       JSONArray legs = r0.optJSONArray("legs");
-      if (legs != null && legs.length() > 0) {
-        JSONArray steps = legs.getJSONObject(0).optJSONArray("steps");
-        if (steps != null) {
-          for (int i = 0; i < steps.length(); i++) {
-            JSONObject st = steps.getJSONObject(i);
-            JSONObject man = st.optJSONObject("maneuver");
-            String type = man != null ? man.optString("type", "") : "";
-            String mod = man != null ? man.optString("modifier", "") : "";
+      if (legs != null) {
+        for (int l = 0; l < legs.length(); l++) {
+          JSONArray stArr = legs.getJSONObject(l).optJSONArray("steps");
+          if (stArr == null) continue;
+          for (int s = 0; s < stArr.length(); s++) {
+            JSONObject st = stArr.getJSONObject(s);
+            JSONObject maneuver = st.optJSONObject("maneuver");
+            String type = maneuver != null ? maneuver.optString("type", "") : "";
+            String mod = maneuver != null ? maneuver.optString("modifier", "") : "";
             String road = st.optString("name", "");
-            double dist = st.optDouble("distance", 0);
-            GeoPoint sp = target;
-            if (man != null && man.has("location")) {
-              JSONArray loc = man.getJSONArray("location");
-              sp = new GeoPoint(loc.getDouble(1), loc.getDouble(0));
+            double slat = dest.getLatitude(), slon = dest.getLongitude();
+            if (maneuver != null && maneuver.has("location")) {
+              JSONArray loc = maneuver.getJSONArray("location");
+              if (loc.length() >= 2) { slon = loc.getDouble(0); slat = loc.getDouble(1); }
             }
-            parsedSteps.add(new NavStep(sp, formatTurkishManeuver(type, mod, road), dist));
+            outSteps.add(new NavStep(translateManeuverTr(type, mod, road), slat, slon));
           }
         }
       }
-      return routePts.size() >= 2;
+      return true;
     } catch (Exception ignored) {
       return false;
     } finally {
@@ -5014,60 +5186,46 @@ public class Home extends Activity {
     }
   }
 
-  boolean tryValhallaUrl(String endpointUrl, GeoPoint startPt, GeoPoint target,
-                         List<GeoPoint> routePts, List<NavStep> parsedSteps) {
+  boolean tryValhallaUrl(String endpoint, GeoPoint start, GeoPoint dest, List<GeoPoint> outPts, List<NavStep> outSteps) {
     HttpURLConnection c = null;
     try {
-      JSONObject payload = new JSONObject();
-      JSONArray locs = new JSONArray();
-      JSONObject p1 = new JSONObject();
-      p1.put("lat", startPt.getLatitude());
-      p1.put("lon", startPt.getLongitude());
-      JSONObject p2 = new JSONObject();
-      p2.put("lat", target.getLatitude());
-      p2.put("lon", target.getLongitude());
-      locs.put(p1);
-      locs.put(p2);
-      payload.put("locations", locs);
-      payload.put("costing", "auto");
-      payload.put("language", "tr-TR");
-      JSONObject dirsOpt = new JSONObject();
-      dirsOpt.put("units", "kilometers");
-      payload.put("directions_options", dirsOpt);
-
-      String uStr = endpointUrl + (endpointUrl.contains("?") ? "&" : "?")
-          + "json=" + java.net.URLEncoder.encode(payload.toString(), "UTF-8");
-      c = (HttpURLConnection) new URL(uStr).openConnection();
+      String payload = String.format(Locale.US,
+          "{\"locations\":[{\"lat\":%.6f,\"lon\":%.6f},{\"lat\":%.6f,\"lon\":%.6f}],\"costing\":\"auto\",\"directions_options\":{\"language\":\"tr-TR\"}}",
+          start.getLatitude(), start.getLongitude(), dest.getLatitude(), dest.getLongitude());
+      c = (HttpURLConnection) new URL(endpoint).openConnection();
+      c.setRequestMethod("POST");
+      c.setDoOutput(true);
+      c.setConnectTimeout(7500);
+      c.setReadTimeout(8500);
       c.setRequestProperty("User-Agent", USER_AGENT);
-      c.setConnectTimeout(6500);
-      c.setReadTimeout(7500);
+      c.setRequestProperty("Content-Type", "application/json");
+      c.setRequestProperty("Connection", "close");
+      try (java.io.OutputStream os = c.getOutputStream()) {
+        os.write(payload.getBytes("UTF-8"));
+      }
       if (c.getResponseCode() != 200) return false;
       String body;
       try (InputStream in = c.getInputStream(); Scanner sc = new Scanner(in, "UTF-8").useDelimiter("\\A")) {
         body = sc.hasNext() ? sc.next() : "";
       }
-      JSONObject j = new JSONObject(body);
-      JSONObject trip = j.optJSONObject("trip");
-      if (trip == null) return false;
-      JSONArray legs = trip.optJSONArray("legs");
+      JSONObject root = new JSONObject(body);
+      JSONObject trip = root.optJSONObject("trip");
+      JSONArray legs = trip != null ? trip.optJSONArray("legs") : null;
       if (legs == null || legs.length() == 0) return false;
-      JSONObject leg0 = legs.getJSONObject(0);
-      String shape = leg0.optString("shape", "");
-      if (!shape.isEmpty()) {
-        routePts.addAll(decodePolyline6(shape));
-      }
-      JSONArray mans = leg0.optJSONArray("maneuvers");
-      if (mans != null) {
-        for (int i = 0; i < mans.length(); i++) {
-          JSONObject m = mans.getJSONObject(i);
-          String inst = m.optString("instruction", "Devam edin");
-          double distM = m.optDouble("length", 0.0) * 1000.0;
-          int beginIdx = m.optInt("begin_shape_index", 0);
-          GeoPoint sp = (beginIdx >= 0 && beginIdx < routePts.size()) ? routePts.get(beginIdx) : target;
-          parsedSteps.add(new NavStep(sp, inst, distM));
+      for (int i = 0; i < legs.length(); i++) {
+        JSONObject leg = legs.getJSONObject(i);
+        String shape = leg.optString("shape", "");
+        if (!shape.isEmpty()) decodePolyline6(shape, outPts);
+        JSONArray mans = leg.optJSONArray("maneuvers");
+        if (mans != null) {
+          for (int m = 0; m < mans.length(); m++) {
+            JSONObject mo = mans.getJSONObject(m);
+            String inst = mo.optString("instruction", "");
+            if (!inst.isEmpty()) outSteps.add(new NavStep(inst, dest.getLatitude(), dest.getLongitude()));
+          }
         }
       }
-      return routePts.size() >= 2;
+      return !outPts.isEmpty();
     } catch (Exception ignored) {
       return false;
     } finally {
@@ -5075,38 +5233,37 @@ public class Home extends Activity {
     }
   }
 
-  boolean tryBrouterUrl(String baseProfileUrl, GeoPoint startPt, GeoPoint target,
-                        List<GeoPoint> routePts, List<NavStep> parsedSteps) {
+  boolean tryBrouterUrl(String baseUrl, GeoPoint start, GeoPoint dest, List<GeoPoint> outPts, List<NavStep> outSteps) {
     HttpURLConnection c = null;
     try {
-      String sep = baseProfileUrl.contains("?") ? "&" : "?";
-      String uStr = String.format(Locale.US,
-          "%s%slonlats=%.6f,%.6f|%.6f,%.6f&alternativeidx=0&format=geojson",
-          baseProfileUrl, sep, startPt.getLongitude(), startPt.getLatitude(), target.getLongitude(), target.getLatitude());
-      c = (HttpURLConnection) new URL(uStr).openConnection();
+      String sep = baseUrl.contains("?") ? "&" : "?";
+      String fullUrl = String.format(Locale.US, "%s%slonlats=%.6f,%.6f|%.6f,%.6f&format=geojson",
+          baseUrl, sep, start.getLongitude(), start.getLatitude(), dest.getLongitude(), dest.getLatitude());
+      c = (HttpURLConnection) new URL(fullUrl).openConnection();
       c.setRequestProperty("User-Agent", USER_AGENT);
-      c.setConnectTimeout(6500);
-      c.setReadTimeout(7500);
+      c.setRequestProperty("Connection", "close");
+      c.setConnectTimeout(8000);
+      c.setReadTimeout(9000);
       if (c.getResponseCode() != 200) return false;
       String body;
       try (InputStream in = c.getInputStream(); Scanner sc = new Scanner(in, "UTF-8").useDelimiter("\\A")) {
         body = sc.hasNext() ? sc.next() : "";
       }
-      JSONObject j = new JSONObject(body);
-      JSONArray feats = j.optJSONArray("features");
+      JSONObject fc = new JSONObject(body);
+      JSONArray feats = fc.optJSONArray("features");
       if (feats == null || feats.length() == 0) return false;
-      JSONObject f0 = feats.getJSONObject(0);
-      JSONArray coords = f0.getJSONObject("geometry").getJSONArray("coordinates");
+      JSONObject geom = feats.getJSONObject(0).optJSONObject("geometry");
+      JSONArray coords = geom != null ? geom.optJSONArray("coordinates") : null;
+      if (coords == null || coords.length() == 0) return false;
       for (int i = 0; i < coords.length(); i++) {
-        JSONArray pt = coords.getJSONArray(i);
-        routePts.add(new GeoPoint(pt.getDouble(1), pt.getDouble(0)));
+        JSONArray p = coords.getJSONArray(i);
+        outPts.add(new GeoPoint(p.getDouble(1), p.getDouble(0)));
       }
-      if (routePts.size() >= 2) {
-        double dist = startPt.distanceToAsDouble(target);
-        parsedSteps.add(new NavStep(target, navTargetLabel + " yönüne rotayı takip edin", dist));
-        return true;
+      if (outSteps.isEmpty()) {
+        outSteps.add(new NavStep(navTargetLabel.isEmpty() ? "Hedefe ilerleyin" : (navTargetLabel + " yönünde ilerleyin"),
+            dest.getLatitude(), dest.getLongitude()));
       }
-      return false;
+      return true;
     } catch (Exception ignored) {
       return false;
     } finally {
@@ -5114,10 +5271,9 @@ public class Home extends Activity {
     }
   }
 
-  List<GeoPoint> decodePolyline6(String encoded) {
-    List<GeoPoint> poly = new ArrayList<>();
+  static void decodePolyline6(String encoded, List<GeoPoint> out) {
     int index = 0, len = encoded.length();
-    int lat = 0, lng = 0;
+    long lat = 0, lng = 0;
     while (index < len) {
       int b, shift = 0, result = 0;
       do {
@@ -5125,7 +5281,7 @@ public class Home extends Activity {
         result |= (b & 0x1f) << shift;
         shift += 5;
       } while (b >= 0x20 && index < len);
-      int dlat = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
+      long dlat = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
       lat += dlat;
 
       shift = 0;
@@ -5135,304 +5291,33 @@ public class Home extends Activity {
         result |= (b & 0x1f) << shift;
         shift += 5;
       } while (b >= 0x20 && index < len);
-      int dlng = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
+      long dlng = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1));
       lng += dlng;
 
-      poly.add(new GeoPoint(lat / 1e6, lng / 1e6));
+      out.add(new GeoPoint(lat / 1e6, lng / 1e6));
     }
-    return poly;
   }
 
   void updateLiveNavGuidance() {
-    if (navTargetPt == null || lastLoc == null) return;
-    GeoPoint cur = new GeoPoint(lastLoc.getLatitude(), lastLoc.getLongitude());
-    double distToTarget = cur.distanceToAsDouble(navTargetPt);
-    if (distToTarget < 35.0) {
-      if (navBannerTv != null) navBannerTv.setText("🏁 Hedefe ulaştınız: " + navTargetLabel);
-      speakNavTurkish("Hedefe ulaştınız: " + navTargetLabel);
-      navTargetPt = null;
+    if (navTargetPt == null || lastLoc == null || navBannerBox == null || navBannerTv == null) return;
+    GeoPoint cur = new GeoPoint(lastLoc);
+    double remMeters = cur.distanceToAsDouble(navTargetPt);
+    if (remMeters < 35.0) {
+      navBannerTv.setText("🏁 " + (navTargetLabel.isEmpty() ? "Hedefe" : navTargetLabel) + " vardınız!");
+      speakNavInstruction("Hedefe vardınız", false);
       return;
     }
-    if (navSteps.isEmpty() || navStepIdx >= navSteps.size()) return;
-    NavStep step = navSteps.get(navStepIdx);
-    double dStep = cur.distanceToAsDouble(step.point);
-    if (dStep < 28.0 && navStepIdx + 1 < navSteps.size()) {
-      navStepIdx++;
-      step = navSteps.get(navStepIdx);
-      dStep = cur.distanceToAsDouble(step.point);
+    while (navStepIdx < navSteps.size() - 1) {
+      NavStep st = navSteps.get(navStepIdx);
+      double dStep = cur.distanceToAsDouble(new GeoPoint(st.lat, st.lon));
+      if (dStep < 25.0) navStepIdx++;
+      else break;
     }
-    int meters = (int) Math.round(dStep);
-    String distTxt = meters >= 1000 ? String.format(Locale.US, "%.1f km", meters / 1000.0) : meters + " m";
-    if (navBannerTv != null) navBannerTv.setText("🧭 " + distTxt + " sonra · " + step.instruction);
-    if (meters <= 150 && meters >= 20) {
-      speakNavTurkish(meters + " metre sonra " + step.instruction);
+    String stepText = !navSteps.isEmpty() ? navSteps.get(Math.min(navStepIdx, navSteps.size() - 1)).instruction : "Hedefe ilerleyin";
+    String distStr = remMeters >= 1000 ? String.format(Locale.US, "%.1f km", remMeters / 1000.0) : (Math.round(remMeters) + " m");
+    navBannerTv.setText("🧭 Kalan: " + distStr + " · " + stepText);
+    if (remMeters < 180.0 || navStepIdx > 0) {
+      speakNavInstruction(stepText, false);
     }
-  }
-
-  void ensureIcingWeatherIndicator() {
-    if (weatherAlertView != null || quick == null) return;
-    View wTile = quick.getChildCount() >= 3 ? quick.getChildAt(2) : null;
-    if (!(wTile instanceof ViewGroup)) return;
-    ViewGroup vg = (ViewGroup) wTile;
-    View first = vg.getChildCount() > 0 ? vg.getChildAt(0) : null;
-    if (first instanceof ImageView) {
-      int idx = vg.indexOfChild(first);
-      ViewGroup.LayoutParams lp = first.getLayoutParams();
-      vg.removeView(first);
-
-      FrameLayout iconWrap = new FrameLayout(this);
-      vg.addView(iconWrap, idx, lp);
-      iconWrap.addView(first, new FrameLayout.LayoutParams(-1, -1));
-
-      winterIconView = new TextView(this);
-      winterIconView.setText("❄️");
-      winterIconView.setTextSize(13);
-      winterIconView.setGravity(Gravity.CENTER);
-      GradientDrawable badge = new GradientDrawable();
-      badge.setShape(GradientDrawable.OVAL);
-      badge.setColor(0xE60C4A6E);
-      badge.setStroke(dp(1), 0xFF7DD3FC);
-      winterIconView.setBackground(badge);
-      winterIconView.setVisibility(View.GONE);
-      FrameLayout.LayoutParams wlp = new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.TOP | Gravity.END);
-      iconWrap.addView(winterIconView, wlp);
-    }
-    weatherAlertView = text(11, 0xFF7DD3FC, "sans-serif-medium");
-    weatherAlertView.setGravity(Gravity.CENTER);
-    weatherAlertView.setSingleLine(true);
-    weatherAlertView.setEllipsize(TextUtils.TruncateAt.END);
-    weatherAlertView.setVisibility(View.GONE);
-    vg.addView(weatherAlertView, new LinearLayout.LayoutParams(-1, -2));
-  }
-
-  void syncWeatherIconKind(String condLower) {
-    if (wIc == null) return;
-    if (condLower.contains("güneş") || condLower.contains("açık") || condLower.contains("clear")) {
-      wIc.kind = Glyph.SUN;
-    } else if (condLower.contains("kar") || condLower.contains("snow") || condLower.contains("don")) {
-      wIc.kind = Glyph.SNOW;
-    } else if (condLower.contains("yağmur") || condLower.contains("sağanak") || condLower.contains("rain")) {
-      wIc.kind = Glyph.RAIN;
-    } else {
-      wIc.kind = Glyph.CLOUD;
-    }
-    wIc.invalidateSelf();
-  }
-
-  void refreshIcingAlertStatus() {
-    ensureIcingWeatherIndicator();
-    if (weatherAlertView == null) return;
-    String raw = wVal != null && wVal.getText() != null ? wVal.getText().toString() : "";
-    String cond = wSub != null && wSub.getText() != null ? wSub.getText().toString().toLowerCase(Locale.ROOT) : "";
-    Integer tempC = null;
-    try {
-      int deg = raw.indexOf('°');
-      if (deg > 0) {
-        String num = raw.substring(0, deg).replaceAll("[^0-9\\-]", "");
-        if (!num.isEmpty()) tempC = Integer.parseInt(num);
-      }
-    } catch (Exception ignored) {}
-
-    boolean winter = cond.contains("kar") || cond.contains("snow") || cond.contains("don")
-        || (tempC != null && tempC <= 4);
-    boolean icy = (tempC != null && tempC <= 2) || cond.contains("buz") || cond.contains("don");
-    if (winterIconView != null) winterIconView.setVisibility(winter ? View.VISIBLE : View.GONE);
-    if (icy) {
-      weatherAlertView.setText("⚠ Buzlanma Riski");
-      weatherAlertView.setVisibility(View.VISIBLE);
-    } else if (winter) {
-      weatherAlertView.setText("❄ Soğuk / Kış");
-      weatherAlertView.setVisibility(View.VISIBLE);
-    } else {
-      weatherAlertView.setVisibility(View.GONE);
-    }
-  }
-
-  void enlargeWifiBluetoothIcons(View rootView) {
-    if (quick == null) return;
-    for (int i = 0; i < Math.min(2, quick.getChildCount()); i++) {
-      View child = quick.getChildAt(i);
-      if (child instanceof ViewGroup) {
-        ViewGroup tile = (ViewGroup) child;
-        if (tile.getChildCount() > 0 && tile.getChildAt(0) instanceof ImageView) {
-          ImageView iv = (ImageView) tile.getChildAt(0);
-          ViewGroup.LayoutParams lp = iv.getLayoutParams();
-          if (lp != null && lp.width < dp(78)) {
-            lp.width = dp(78);
-            lp.height = dp(78);
-            iv.setPadding(dp(11), dp(11), dp(11), dp(11));
-            iv.setLayoutParams(lp);
-          }
-        }
-      }
-    }
-  }
-
-  boolean simMotionActive = false;
-  float simSpeedMps = 0f;
-  boolean testWeatherOverride = false;
-  final Runnable simSpeedTick = new Runnable() {
-    @Override public void run() {
-      if (!simMotionActive) return;
-      showSpeed();
-      if (roadView != null) roadView.setSpeedMps(simSpeedMps);
-      loadCarImage();
-      ui.postDelayed(this, 100);
-    }
-  };
-
-  void setSimulatedSpeedKmh(int kmh) {
-    ui.removeCallbacks(simSpeedTick);
-    if (kmh <= 0) {
-      simMotionActive = false;
-      simSpeedMps = 0f;
-      if (lastMps >= 0f) showSpeed();
-      else if (speedNum != null) speedNum.setText("--");
-      if (roadView != null) roadView.setSpeedMps(Math.max(0f, lastMps));
-      loadCarImage();
-      return;
-    }
-    simMotionActive = true;
-    simSpeedMps = kmh / 3.6f;
-    showSpeed();
-    if (roadView != null) roadView.setSpeedMps(simSpeedMps);
-    loadCarImage();
-    ui.postDelayed(simSpeedTick, 100);
-  }
-
-  void applyTestWeatherScenario(int tempC, int glyphKind, String label, int roadFx, boolean frosty) {
-    testWeatherOverride = true;
-    if (wIc != null) {
-      wIc.kind = glyphKind;
-      wIc.invalidateSelf();
-    }
-    if (wVal != null) {
-      String extra = "   ↑" + (tempC + 3) + "° ↓" + (tempC - 3) + "°";
-      android.text.SpannableString sp = new android.text.SpannableString(tempC + "°" + extra);
-      int st = sp.length() - extra.length();
-      sp.setSpan(new android.text.style.RelativeSizeSpan(0.75f), st, sp.length(), 0);
-      sp.setSpan(new android.text.style.ForegroundColorSpan(MUTED), st, sp.length(), 0);
-      wVal.setText(sp);
-    }
-    if (wSub != null) wSub.setText(label);
-    if (roadView != null) {
-      roadView.setFrostyRoad(frosty);
-      roadView.setWeatherMode(roadFx);
-      roadView.invalidate();
-    }
-    refreshIcingAlertStatus();
-  }
-
-  void setTestDayNightMode(int mode) {
-    driveNightTestOverride = mode;
-    updateClock();
-    if (roadView != null) {
-      roadView.setHeadlightGlow(isNight());
-      roadView.invalidate();
-    }
-  }
-
-  void openSimulationTestMenu() {
-    ScrollView sv = new ScrollView(this);
-    LinearLayout col = new LinearLayout(this);
-    col.setOrientation(LinearLayout.VERTICAL);
-    col.setPadding(dp(22), dp(12), dp(22), dp(16));
-    sv.addView(col);
-
-    TextView h0 = text(13, MUTED, "sans-serif-medium");
-    h0.setText("GECE / GÜNDÜZ SÜRÜŞ MODU");
-    col.addView(h0);
-
-    LinearLayout dnRow = new LinearLayout(this);
-    dnRow.setOrientation(LinearLayout.HORIZONTAL);
-    LinearLayout.LayoutParams dnl = new LinearLayout.LayoutParams(-1, -2);
-    dnl.topMargin = dp(8);
-    dnl.bottomMargin = dp(14);
-    Object[][] dnOpts = new Object[][]{
-        {"☀ Gündüz", 0},
-        {"🌙 Gece", 1},
-        {"🕒 Otomatik", -1}
-    };
-    for (int i = 0; i < dnOpts.length; i++) {
-      final int mode = (Integer) dnOpts[i][1];
-      TextView b = choice((String) dnOpts[i][0], driveNightTestOverride == mode);
-      b.setOnClickListener(v -> {
-        setTestDayNightMode(mode);
-        Toast.makeText(this, "Sürüş modu güncellendi", Toast.LENGTH_SHORT).show();
-      });
-      LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, -2, 1f);
-      if (i > 0) bl.leftMargin = dp(8);
-      dnRow.addView(b, bl);
-    }
-    col.addView(dnRow, dnl);
-
-    TextView h1 = text(13, MUTED, "sans-serif-medium");
-    h1.setText("SİMÜLE HIZ TESTİ (Yol Çizgileri + car_on/car_off)");
-    col.addView(h1);
-
-    LinearLayout spdRow = new LinearLayout(this);
-    spdRow.setOrientation(LinearLayout.HORIZONTAL);
-    LinearLayout.LayoutParams srl = new LinearLayout.LayoutParams(-1, -2);
-    srl.topMargin = dp(8);
-    srl.bottomMargin = dp(14);
-    int[] speeds = {0, 45, 90, 140};
-    for (int i = 0; i < speeds.length; i++) {
-      final int sp = speeds[i];
-      TextView b = chip(sp == 0 ? "Durdur (0)" : sp + " km/h");
-      b.setOnClickListener(v -> setSimulatedSpeedKmh(sp));
-      LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, -2, 1f);
-      if (i > 0) bl.leftMargin = dp(8);
-      spdRow.addView(b, bl);
-    }
-    col.addView(spdRow, srl);
-
-    TextView h2 = text(13, MUTED, "sans-serif-medium");
-    h2.setText("HAVA DURUMU & YOL EFEKTİ TESTİ");
-    col.addView(h2);
-
-    LinearLayout wRow1 = new LinearLayout(this);
-    wRow1.setOrientation(LinearLayout.HORIZONTAL);
-    LinearLayout.LayoutParams wr1 = new LinearLayout.LayoutParams(-1, -2);
-    wr1.topMargin = dp(8);
-    TextView sunB = chip("☀ Açık (22°)");
-    sunB.setOnClickListener(v -> applyTestWeatherScenario(22, Glyph.SUN, "Açık", RoadMotionView.FX_NONE, false));
-    TextView rainB = chip("🌧 Yağmurlu (11°)");
-    rainB.setOnClickListener(v -> applyTestWeatherScenario(11, Glyph.RAIN, "Yağmur", RoadMotionView.FX_RAIN, false));
-    wRow1.addView(sunB, new LinearLayout.LayoutParams(0, -2, 1f));
-    LinearLayout.LayoutParams rbl = new LinearLayout.LayoutParams(0, -2, 1f);
-    rbl.leftMargin = dp(8);
-    wRow1.addView(rainB, rbl);
-    col.addView(wRow1, wr1);
-
-    LinearLayout wRow2 = new LinearLayout(this);
-    wRow2.setOrientation(LinearLayout.HORIZONTAL);
-    LinearLayout.LayoutParams wr2 = new LinearLayout.LayoutParams(-1, -2);
-    wr2.topMargin = dp(8);
-    TextView snowB = chip("❄ Karlı (-3°)");
-    snowB.setOnClickListener(v -> applyTestWeatherScenario(-3, Glyph.SNOW, "Kar yağışı", RoadMotionView.FX_SNOW, true));
-    TextView fogB = chip("🌫 Sisli (2°)");
-    fogB.setOnClickListener(v -> applyTestWeatherScenario(2, Glyph.CLOUD, "Sisli · Buzlanma", RoadMotionView.FX_FOG, true));
-    wRow2.addView(snowB, new LinearLayout.LayoutParams(0, -2, 1f));
-    LinearLayout.LayoutParams fbl = new LinearLayout.LayoutParams(0, -2, 1f);
-    fbl.leftMargin = dp(8);
-    wRow2.addView(fogB, fbl);
-    col.addView(wRow2, wr2);
-
-    TextView realWeatherBtn = chip("↻ Gerçek Hava Durumuna Dön");
-    LinearLayout.LayoutParams rwl = new LinearLayout.LayoutParams(-1, -2);
-    rwl.topMargin = dp(10);
-    realWeatherBtn.setOnClickListener(v -> {
-      testWeatherOverride = false;
-      lastWeatherAt = 0;
-      maybeWeather();
-      Toast.makeText(this, "Gerçek hava durumu yenileniyor...", Toast.LENGTH_SHORT).show();
-    });
-    col.addView(realWeatherBtn, rwl);
-
-    new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-        .setTitle("Sürüş & Hava Simülasyon Testi")
-        .setView(sv)
-        .setPositiveButton("Kapat", null)
-        .show();
   }
 }
