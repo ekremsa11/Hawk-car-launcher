@@ -438,6 +438,8 @@ public class Home extends Activity {
     pager.addView(dl, dlp);
     dotsBar = dl;
     pager.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, orr, ob) -> placePages(false));
+    page = 0;
+    pager.post(() -> { page = 0; paintDots(); placePages(false); });
     paintDots();
     attachRoadAndWeatherToCurrentPage();
     return pager;
@@ -644,9 +646,9 @@ public class Home extends Activity {
     carImg.setAdjustViewBounds(true);
     carImg.setScaleType(ImageView.ScaleType.FIT_CENTER);
     carImg.setAlpha(1f);
-    carImg.setScaleX(1.0f);
-    carImg.setScaleY(1.0f);
-    carImg.setTranslationY(dp(100f));
+    carImg.setScaleX(1.42f);
+    carImg.setScaleY(1.42f);
+    carImg.setTranslationY(dp(66f));
     carImg.setElevation(dp(8));
     ColorMatrix crisp = new ColorMatrix(new float[]{
         1.06f, 0f, 0f, 0f, 4f,
@@ -1690,6 +1692,8 @@ public class Home extends Activity {
 
   AlertDialog settingsDlg;
   LinearLayout settingsBody;
+  boolean mapServersExpanded = false;
+  boolean routeServersExpanded = false;
 
   void openSettings() {
     ScrollView sv = new ScrollView(this);
@@ -1712,23 +1716,54 @@ public class Home extends Activity {
     if (col == null) return;
     col.removeAllViews();
 
-    settingsHead(col, R.string.settings_server);
-    TextView serverIntro = text(13, MUTED, "sans-serif");
-    serverIntro.setText("Harita sunucusunu seç. Her sunucunun yanındaki TEST düğmesi bağlantıyı kontrol eder; yeşil = erişilebilir, kırmızı = başarısız.");
-    col.addView(serverIntro);
-    addMapServerRow(col, "osm", "OpenStreetMap", "Standart yol haritası · önerilen", "https://a.tile.openstreetmap.org/3/4/3.png");
-    addMapServerRow(col, "hot", "OpenStreetMap HOT", "Daha belirgin yollar ve detaylar", "https://tile.openstreetmap.fr/hot/3/4/3.png");
-    addMapServerRow(col, "topo", "OpenTopoMap", "Arazi ve yükselti odaklı", "https://tile.opentopomap.org/3/4/3.png");
-    TextView srv = text(13, MUTED, "sans-serif");
-    srv.setText(tileUrl().isEmpty() ? "Özel sunucu: kapalı" : "Özel sunucu: " + tileUrl());
-    LinearLayout.LayoutParams srvLp = new LinearLayout.LayoutParams(-1, -2);
-    srvLp.topMargin = dp(10);
-    col.addView(srv, srvLp);
-    TextView chg = chip(tileUrl().isEmpty() ? "＋ Özel sunucu adresi ekle" : "✎ Özel sunucuyu düzenle");
-    chg.setOnClickListener(v -> editServer());
-    LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
-    cl.topMargin = dp(6);
-    col.addView(chg, cl);
+    // Sunucu grupları açılır-kapanır; ayarlar ilk açılışta sade görünür.
+    LinearLayout mapServerGroup = new LinearLayout(this);
+    mapServerGroup.setOrientation(LinearLayout.VERTICAL);
+    TextView mapServerToggle = chip((mapServersExpanded ? "▾  " : "▸  ") + "HARİTA SUNUCULARI");
+    mapServerToggle.setOnClickListener(v -> { mapServersExpanded = !mapServersExpanded; fillSettings(); });
+    col.addView(mapServerToggle);
+    if (mapServersExpanded) {
+      TextView serverIntro = text(13, MUTED, "sans-serif");
+      serverIntro.setText("Harita katmanı sunucusu. TEST yalnızca harita görselini kontrol eder; navigasyon sunucularından ayrıdır.");
+      mapServerGroup.addView(serverIntro);
+      addMapServerRow(mapServerGroup, "osm", "OpenStreetMap", "Standart yol haritası", "https://tile.openstreetmap.org/3/4/3.png");
+      addMapServerRow(mapServerGroup, "esri", "Esri World Street Map", "Alternatif yol haritası · anahtar gerekmez", "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/3/4/3");
+      addMapServerRow(mapServerGroup, "topo", "OpenTopoMap", "Arazi ve yükselti", "https://a.tile.opentopomap.org/3/4/3.png");
+      addMapServerRow(mapServerGroup, "hot", "OpenStreetMap HOT", "İnsani yardım haritası · ayrıntılı yollar", "https://a.tile.openstreetmap.fr/hot/3/4/3.png");
+      addMapServerRow(mapServerGroup, "cyclosm", "CyclOSM", "Alternatif ayrıntılı yol stili", "https://a.tile-cyclosm.openstreetmap.fr/cyclosm/3/4/3.png");
+      TextView srv = text(13, MUTED, "sans-serif");
+      srv.setText(tileUrl().isEmpty() ? "Özel harita sunucusu: kapalı" : "Özel sunucu: " + tileUrl());
+      mapServerGroup.addView(srv);
+      TextView chg = chip(tileUrl().isEmpty() ? "＋ Özel sunucu adresi ekle" : "✎ Özel sunucuyu düzenle");
+      chg.setOnClickListener(v -> editServer());
+      mapServerGroup.addView(chg);
+      col.addView(mapServerGroup);
+    }
+
+    LinearLayout routeGroup = new LinearLayout(this);
+    routeGroup.setOrientation(LinearLayout.VERTICAL);
+    TextView routeToggle = chip((routeServersExpanded ? "▾  " : "▸  ") + "NAVİGASYON / ROTA SUNUCULARI");
+    LinearLayout.LayoutParams rtHead = new LinearLayout.LayoutParams(-1, -2);
+    rtHead.topMargin = dp(8);
+    col.addView(routeToggle, rtHead);
+    routeToggle.setOnClickListener(v -> { routeServersExpanded = !routeServersExpanded; fillSettings(); });
+    if (routeServersExpanded) {
+      TextView routeInfo = text(13, MUTED, "sans-serif");
+      routeInfo.setText("Bunlar yol tarifi üretir; harita sunucusundan bağımsızdır. Otomatik seçim sırayla dener, başarısız olursa diğerine geçer.");
+      routeGroup.addView(routeInfo);
+      String pref = getSharedPreferences("home", MODE_PRIVATE).getString("route_provider", "auto");
+      String[] ids = {"auto", "osrm", "fossgis", "valhalla", "brouter"};
+      String[] names = {"Otomatik (önerilen)", "OSRM Demo", "FOSSGIS / OSM Almanya", "Valhalla OSM", "BRouter Car Fast"};
+      for (int i=0;i<ids.length;i++) {
+        final String id=ids[i];
+        TextView option = choice(names[i], pref.equals(id));
+        option.setOnClickListener(v -> { getSharedPreferences("home", MODE_PRIVATE).edit().putString("route_provider", id).apply(); fillSettings(); });
+        LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-1, -2);
+        op.topMargin = dp(5);
+        routeGroup.addView(option, op);
+      }
+      col.addView(routeGroup);
+    }
 
     settingsHead(col, R.string.settings_units);
     LinearLayout units = new LinearLayout(this);
@@ -2335,28 +2370,34 @@ public class Home extends Activity {
     String url = tileUrl();
     if (!url.isEmpty()) return new UrlTiles(url);
     String id = selectedMapServer();
-    if ("hot".equals(id)) {
-      return new XYTileSource("osm-hot", 3, 19, 256, ".png",
-          new String[]{"https://a.tile.openstreetmap.fr/hot/", "https://b.tile.openstreetmap.fr/hot/"},
-          "© OpenStreetMap contributors, HOT");
+    if ("esri".equals(id)) {
+      return new OnlineTileSourceBase("esri-world-street", 3, 19, 256, "", new String[]{"https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/"}, "Tiles © Esri") {
+        @Override public String getTileURLString(long index) {
+          return "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/" + MapTileIndex.getZoom(index) + "/" + MapTileIndex.getY(index) + "/" + MapTileIndex.getX(index);
+        }
+      };
     }
     if ("topo".equals(id)) {
       return new XYTileSource("opentopomap", 3, 17, 256, ".png",
           new String[]{"https://a.tile.opentopomap.org/", "https://b.tile.opentopomap.org/", "https://c.tile.opentopomap.org/"},
           "© OpenStreetMap contributors, SRTM");
     }
+    if ("hot".equals(id)) {
+      return new XYTileSource("osm-hot", 3, 19, 256, ".png",
+          new String[]{"https://a.tile.openstreetmap.fr/hot/", "https://b.tile.openstreetmap.fr/hot/", "https://c.tile.openstreetmap.fr/hot/"},
+          "© OpenStreetMap contributors · HOT / OpenStreetMap France");
+    }
+    if ("cyclosm".equals(id)) {
+      return new XYTileSource("cyclosm", 3, 20, 256, ".png",
+          new String[]{"https://a.tile-cyclosm.openstreetmap.fr/cyclosm/", "https://b.tile-cyclosm.openstreetmap.fr/cyclosm/", "https://c.tile-cyclosm.openstreetmap.fr/cyclosm/"},
+          "© CyclOSM · OpenStreetMap contributors");
+    }
     return new XYTileSource("osm-standard", 3, 19, 256, ".png",
         new String[]{"https://a.tile.openstreetmap.org/", "https://b.tile.openstreetmap.org/", "https://c.tile.openstreetmap.org/"},
         "© OpenStreetMap contributors");
   }
 
-  String tileUrl() {
-    String u = getSharedPreferences("home", MODE_PRIVATE).getString("tile_url", "");
-    String low = u == null ? "" : u.toLowerCase(Locale.US);
-    // CARTO basemap endpoints in this setup return an API KEY REQUIRED watermark.
-    if (low.contains("cartocdn.com") || low.contains("carto.com") || low.contains("apikey")) return "";
-    return u == null ? "" : u;
-  }
+  String tileUrl() { return getSharedPreferences("home", MODE_PRIVATE).getString("tile_url", ""); }
 
   static class UrlTiles extends OnlineTileSourceBase {
     final String tpl;
@@ -2376,18 +2417,15 @@ public class Home extends Activity {
   }
 
   void applyNight() {
+    // Harita döşemelerine renk filtresi uygulama: gece modu yol animasyonuna aittir.
+    // Böylece harita gri/sisli görünmez ve sunucunun kendi stilini korur.
     if (map == null) return;
-    map.getOverlayManager().getTilesOverlay().setColorFilter(dark ? night() : null);
+    map.getOverlayManager().getTilesOverlay().setColorFilter(null);
     map.invalidate();
   }
 
   static ColorMatrixColorFilter night() {
-    ColorMatrix navy = new ColorMatrix(new float[]{
-        0.18f, 0.05f, 0.01f, 0, 2,
-        0.03f, 0.21f, 0.04f, 0, 4,
-        0.01f, 0.06f, 0.30f, 0, 8,
-        0, 0, 0, 1, 0});
-    return new ColorMatrixColorFilter(navy);
+    return null;
   }
 
   // ---------- GPS ----------
@@ -3554,8 +3592,8 @@ public class Home extends Activity {
     final Paint skyAccentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final java.util.Random rng = new java.util.Random(42L);
 
-    final float[] rx = new float[44];
-    final float[] ry = new float[44];
+    final float[] rx = new float[72];
+    final float[] ry = new float[72];
     final float[] rspeed = new float[44];
     final float[] rsize = new float[44];
     final float[] rphase = new float[44];
@@ -3812,21 +3850,34 @@ public class Home extends Activity {
       // Gündüz güneşi / gece hilali ve yıldızlar; hava durumuna göre yumuşak ton.
       skyAccentPaint.setStyle(Paint.Style.FILL);
       if (headlightGlow) {
-        float moonX = w*.86f, moonY = Math.max(dp(24f), topY-dp(76f));
+        float moonX = w*.15f, moonY = topY + dp(18f);
         skyAccentPaint.setColor(0xFFE7F0FA);
         cv.drawCircle(moonX, moonY, dp(10f), skyAccentPaint);
         skyAccentPaint.setColor(0xFF18283B);
         cv.drawCircle(moonX + dp(5f), moonY - dp(4f), dp(9f), skyAccentPaint);
         skyAccentPaint.setColor(0xBBDCEBFA);
-        cv.drawCircle(w*.12f, topY-dp(54f), dp(1.4f), skyAccentPaint);
+        cv.drawCircle(w*.30f, topY-dp(54f), dp(1.4f), skyAccentPaint);
         cv.drawCircle(w*.48f, topY-dp(78f), dp(1.1f), skyAccentPaint);
         cv.drawCircle(w*.72f, topY-dp(46f), dp(1.2f), skyAccentPaint);
         cv.drawCircle(w*.31f, topY-dp(88f), dp(1.0f), skyAccentPaint);
       } else {
         skyAccentPaint.setColor(0xFFFFD98A);
-        cv.drawCircle(w*.86f, Math.max(dp(24f), topY-dp(76f)), dp(11f), skyAccentPaint);
+        float sunX = w*.15f, sunY = topY + dp(18f);
+        cv.drawCircle(sunX, sunY, dp(11f), skyAccentPaint);
         skyAccentPaint.setColor(0x55FFF0C2);
-        cv.drawCircle(w*.86f, Math.max(dp(24f), topY-dp(76f)), dp(20f), skyAccentPaint);
+        cv.drawCircle(sunX, sunY, dp(21f), skyAccentPaint);
+        skyAccentPaint.setColor(0xFFFFD98A);
+        skyAccentPaint.setStyle(Paint.Style.STROKE);
+        skyAccentPaint.setStrokeWidth(dp(1.8f));
+        for (int ray = 0; ray < 8; ray++) {
+          double a = Math.PI * ray / 4.0;
+          float x1 = sunX + (float)Math.cos(a) * dp(15f);
+          float y1 = sunY + (float)Math.sin(a) * dp(15f);
+          float x2 = sunX + (float)Math.cos(a) * dp(20f);
+          float y2 = sunY + (float)Math.sin(a) * dp(20f);
+          cv.drawLine(x1, y1, x2, y2, skyAccentPaint);
+        }
+        skyAccentPaint.setStyle(Paint.Style.FILL);
       }
       // Ufukta yatay neon çizgi yok: yol dağların tabanından doğal biçimde başlar.
 
@@ -3845,10 +3896,10 @@ public class Home extends Activity {
         cv.drawPath(roadPath, roadSheen);
       }
 
-      // Koyu yeşil banket
+      // Yol kenarları: yeşil blok yerine asfaltla uyumlu doğal çakıl/toprak banket.
       float span = botY - roadTopY;
       curbOuterWall.setStyle(Paint.Style.FILL);
-      curbOuterWall.setColor(0xFF172820);
+      curbOuterWall.setColor(weatherMode == FX_SNOW ? 0xFFD7E1E8 : (weatherMode == FX_RAIN ? 0xFF27343A : 0xFF343C40));
 
       for (int side = -1; side <= 1; side += 2) {
         topFacePath.reset();
@@ -3879,21 +3930,15 @@ public class Home extends Activity {
           }
         }
       } else if (weatherMode == FX_SNOW || frostyRoad) {
-        curbTopFace.setStyle(Paint.Style.FILL);
-        curbTopFace.setColor(headlightGlow ? 0x99C8D9E8 : 0xDDEAF4FA);
+        // Kar banketi tek geometriyle çizilir; ikinci, farklı açılı beyaz şerit yok.
+        curbTopFace.setStyle(Paint.Style.STROKE);
+        curbTopFace.setColor(headlightGlow ? 0x6686A9C4 : 0x99FFFFFF);
+        curbTopFace.setStrokeWidth(dp(1.4f));
         for (int side = -1; side <= 1; side += 2) {
-          topFacePath.reset();
-          topFacePath.moveTo(cx + side*(topHalf+w*.075f), roadTopY);
-          topFacePath.lineTo(cx + side*(topHalf+w*.16f), roadTopY);
-          topFacePath.lineTo(cx + side*(botHalf+w*.16f), botY);
-          topFacePath.lineTo(cx + side*(botHalf+w*.075f), botY);
-          topFacePath.close();
-          cv.drawPath(topFacePath, curbTopFace);
-          curbContactShadow.setColor(headlightGlow ? 0x5586A9C4 : 0x88FFFFFF);
-          curbContactShadow.setStrokeWidth(dp(2f));
-          cv.drawLine(cx + side*(topHalf+w*.09f), roadTopY,
-              cx + side*(botHalf+w*.09f), botY, curbContactShadow);
+          cv.drawLine(cx + side*(topHalf+w*.075f), roadTopY,
+              cx + side*(botHalf+w*.16f), botY, curbTopFace);
         }
+        curbTopFace.setStyle(Paint.Style.FILL);
       }
 
       // Mat gri beton bordür
@@ -4053,12 +4098,12 @@ public class Home extends Activity {
 
           rphase[i] += dt * (2.0f + rspeed[i]);
           float sway = (float) Math.sin(rphase[i]) * dp(11f);
-          float rad = dp(3.4f) * rsize[i];
+          float rad = dp(4.0f) * rsize[i];
 
-          cv.drawCircle(x + sway, y, rad * 1.85f, snowHaloPaint);
+          cv.drawCircle(x + sway, y, rad * 2.15f, snowHaloPaint);
           cv.drawCircle(x + sway, y, rad, snowPaint);
 
-          ry[i] += dt * (0.34f + rspeed[i] * 0.25f + effSpeed * 0.01f);
+          ry[i] += dt * (0.42f + rspeed[i] * 0.32f + effSpeed * 0.01f);
 
           if (ry[i] > 1.05f) {
             ry[i] = -0.05f;
@@ -4131,8 +4176,8 @@ public class Home extends Activity {
     rowDayNight.setOrientation(LinearLayout.HORIZONTAL);
     LinearLayout.LayoutParams ndRowLp = new LinearLayout.LayoutParams(-1, -2);
     ndRowLp.topMargin = dp(12);
-    rowDayNight.addView(makeChipBtn("☀️ Gündüz", 0xFFB45309, v -> setDriveNightTest(0)), new LinearLayout.LayoutParams(0, dp(64), 1f));
-    TextView nightBtn = makeChipBtn("🌙 Gece", 0xFF1E3A8A, v -> setDriveNightTest(1));
+    rowDayNight.addView(makeChipBtn("☀️ GÜNEŞ / GÜNDÜZ", 0xFFB45309, v -> setDriveNightTest(0)), new LinearLayout.LayoutParams(0, dp(64), 1f));
+    TextView nightBtn = makeChipBtn("🌙 AY / GECE", 0xFF1E3A8A, v -> setDriveNightTest(1));
     LinearLayout.LayoutParams nightLp = new LinearLayout.LayoutParams(0, dp(64), 1f);
     nightLp.leftMargin = dp(10);
     rowDayNight.addView(nightBtn, nightLp);
@@ -4141,6 +4186,11 @@ public class Home extends Activity {
     autoLp.leftMargin = dp(10);
     rowDayNight.addView(autoBtn, autoLp);
     box.addView(rowDayNight, ndRowLp);
+    TextView skyHint = text(12, MUTED, "sans-serif");
+    skyHint.setText("Güneş ve ay, üst köşede görünür; otomatik mod gerçek saate göre değişir.");
+    LinearLayout.LayoutParams skyHintLp = new LinearLayout.LayoutParams(-1, -2);
+    skyHintLp.topMargin = dp(6);
+    box.addView(skyHint, skyHintLp);
 
     TextView h2 = new TextView(this);
     h2.setText("⛅ HAVA DURUMU TESTİ");
@@ -4156,7 +4206,7 @@ public class Home extends Activity {
     LinearLayout.LayoutParams rw1l = new LinearLayout.LayoutParams(-1, -2);
     rw1l.topMargin = dp(12);
 
-    rowW1.addView(makeChipBtn("❄️ Karlı (-1°)", 0xFF0284C7, v -> applyTestWeather("Karlı", "-1°", RoadMotionView.FX_SNOW, true)), new LinearLayout.LayoutParams(0, dp(68), 1f));
+    rowW1.addView(makeChipBtn("❄️ KAR / KAR YAĞIŞI (-1°)", 0xFF0284C7, v -> applyTestWeather("Karlı", "-1°", RoadMotionView.FX_SNOW, true)), new LinearLayout.LayoutParams(0, dp(68), 1f));
 
     TextView bRain = makeChipBtn("🌧️ Yağmurlu (2°)", 0xFF1E3A8A, v -> applyTestWeather("Yağmurlu", "2°", RoadMotionView.FX_RAIN, false));
     LinearLayout.LayoutParams brl = new LinearLayout.LayoutParams(0, dp(68), 1f);
@@ -4628,15 +4678,65 @@ public class Home extends Activity {
     return new int[]{delta,index};
   }
 
+  boolean tryBrouterRoute(GeoPoint fromPt, GeoPoint toPt, List<GeoPoint> pts,
+      List<NavStep> parsedSteps, double[] stats, String label) throws Exception {
+    String lonlats = String.format(Locale.US, "%.6f,%.6f|%.6f,%.6f",
+        fromPt.getLongitude(), fromPt.getLatitude(), toPt.getLongitude(), toPt.getLatitude());
+    String q = "lonlats=" + java.net.URLEncoder.encode(lonlats, "UTF-8")
+        + "&profile=car-fast&alternativeidx=0&format=geojson&timode=1";
+    String[] hosts = {"https://brouter.de/brouter?"};
+    for (String host : hosts) {
+      HttpURLConnection conn = null;
+      try {
+        conn = (HttpURLConnection)new URL(host + q).openConnection();
+        conn.setRequestProperty("User-Agent", USER_AGENT);
+        conn.setRequestProperty("Accept", "application/geo+json, application/json");
+        conn.setRequestProperty("Connection", "close");
+        conn.setConnectTimeout(10000); conn.setReadTimeout(14000);
+        if (conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) continue;
+        String body;
+        try (InputStream in=conn.getInputStream(); Scanner sc=new Scanner(in,"UTF-8").useDelimiter("\\A")) { body=sc.hasNext()?sc.next():""; }
+        JSONObject root = new JSONObject(body);
+        org.json.JSONArray features = root.optJSONArray("features");
+        if (features == null || features.length()==0) continue;
+        JSONObject feature=features.getJSONObject(0);
+        JSONObject geom=feature.optJSONObject("geometry");
+        org.json.JSONArray coords=geom==null?null:geom.optJSONArray("coordinates");
+        if (coords==null || coords.length()<2) continue;
+        for(int i=0;i<coords.length();i++) { org.json.JSONArray c=coords.getJSONArray(i); pts.add(new GeoPoint(c.getDouble(1),c.getDouble(0))); }
+        JSONObject props=feature.optJSONObject("properties");
+        if(props!=null) {
+          double meters=props.optDouble("track-length", props.optDouble("trackLength",0));
+          double seconds=props.optDouble("total-time", props.optDouble("totalTime",0));
+          stats[0]=meters>0?meters/1000.0:0; stats[1]=seconds>0?seconds/60.0:0;
+        }
+        if (pts.size()>=2) {
+          parsedSteps.add(new NavStep(toPt, "↑ " + label + " yönüne ilerleyin", stats[0]*1000.0));
+          return true;
+        }
+      } catch(Exception ignored) { pts.clear(); parsedSteps.clear(); }
+      finally { if(conn!=null) conn.disconnect(); }
+    }
+    return false;
+  }
+
   void fetchAndDrawOsrmRoute(final GeoPoint fromPt, final GeoPoint toPt, final String label) {
     new Thread(() -> {
       final List<GeoPoint> pts = new ArrayList<>();
       final List<NavStep> parsedSteps = new ArrayList<>();
       final double[] stats = new double[]{0.0, 0.0};
-      String[] endpoints = new String[]{
-          "https://router.project-osrm.org/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=true",
-          "https://routing.openstreetmap.de/routed-car/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=true"
-      };
+      String osrm = "https://router.project-osrm.org/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=true";
+      String fossgis = "https://routing.openstreetmap.de/routed-car/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=true";
+      String prefRoute = getSharedPreferences("home", MODE_PRIVATE).getString("route_provider", "auto");
+      String[] endpoints;
+      if ("fossgis".equals(prefRoute)) endpoints = new String[]{fossgis, osrm};
+      else endpoints = new String[]{osrm, fossgis};
+      // Kullanıcının seçtiği rota sağlayıcısını ilk sırada dene; başarısızsa otomatik yedeklere geç.
+      if ("valhalla".equals(prefRoute)) {
+        try { tryValhallaRoute(fromPt, toPt, pts, parsedSteps, stats, label); } catch (Exception ignored) {}
+      } else if ("brouter".equals(prefRoute)) {
+        try { tryBrouterRoute(fromPt, toPt, pts, parsedSteps, stats, label); } catch (Exception ignored) {}
+      }
       for (String tpl : endpoints) {
         if (pts.size() >= 2) break;
         // Bir önceki sunucudan yarım/bozuk cevap kaldıysa temizle ve sıradakini dene.
@@ -4701,8 +4801,10 @@ public class Home extends Activity {
         } catch (Exception ignored) {}
       }
       if (pts.isEmpty()) {
-        try { tryValhallaRoute(fromPt, toPt, pts, parsedSteps, stats, label); }
-        catch (Exception ignored) {}
+        try { tryValhallaRoute(fromPt, toPt, pts, parsedSteps, stats, label); } catch (Exception ignored) {}
+      }
+      if (pts.isEmpty() && !"brouter".equals(prefRoute)) {
+        try { tryBrouterRoute(fromPt, toPt, pts, parsedSteps, stats, label); } catch (Exception ignored) {}
       }
       final double fDist = stats[0], fDur = stats[1];
       ui.post(() -> {
