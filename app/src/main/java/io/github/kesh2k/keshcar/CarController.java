@@ -55,6 +55,9 @@ public class CarController {
     return carPhotoView;
   }
 
+  public void updateCanChip() {
+  }
+
   public void setHeadlightGlow(boolean active) {
     if (isNightGlow != active) {
       isNightGlow = active;
