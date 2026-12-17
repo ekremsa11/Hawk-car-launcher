@@ -3613,6 +3613,7 @@ public class Home extends Activity {
       float topY = h * 0.30f;
       float roadTopY = topY + dp(13f);
       float botY = h * 0.86f;
+      float span = botY - roadTopY;
       float topHalf = w * 0.13f;
       float botHalf = w * 0.41f;
       ensureShaders(w, h, cx, topY, botY);
