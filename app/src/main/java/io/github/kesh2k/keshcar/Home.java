@@ -1,41 +1,54 @@
- package io.github.kesh2k.keshcar;
+package io.github.kesh2k.keshcar;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.bluetooth.BluetoothAdapter;
 import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PixelFormat;
 import android.graphics.Point;
+import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.location.Address;
 import android.location.Geocoder;
+import android.location.GnssStatus;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
+import android.media.browse.MediaBrowser;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
+import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
 import android.util.TypedValue;
@@ -44,6 +57,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -54,14 +68,27 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.osmdroid.config.Configuration;
+import org.osmdroid.config.IConfigurationProvider;
+import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase;
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
+import org.osmdroid.tileprovider.tilesource.XYTileSource;
 import org.osmdroid.util.GeoPoint;
+import org.osmdroid.util.MapTileIndex;
 import org.osmdroid.views.MapView;
+import org.osmdroid.views.overlay.Marker;
 import org.osmdroid.views.overlay.Overlay;
+import org.osmdroid.views.overlay.Polyline;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -70,6 +97,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Scanner;
 
 public class Home extends Activity {
   static final int TXT = 0xFFF8FAFC, MUTED = 0xB8CBD5E1, ACCENT = 0xFF38BDF8, GLASS = 0xD90B1120, LINE = 0x3394A3B8;
@@ -87,30 +115,45 @@ public class Home extends Activity {
       {},
   };
   static final int SLOTS = 8;
-
   static final int REQ_VOICE_SEARCH = 45;
+  static final int PICK_STREETS = 42;
+  static final int PANEL_AUTO = -1, PANEL_HIDDEN = 0;
+  static final int[] PANEL_CHOICES = {32, PANEL_AUTO, 20, PANEL_HIDDEN};
+  static final float KM_PER_MI = 1.609344f;
 
   final CarController carController = new CarController(this);
   final MapController mapController = new MapController(this);
   final Handler ui = new Handler(Looper.getMainLooper());
+
   FrameLayout root, drawer;
   TextView streetLabel, clock, dockTemp, speedNum, street, mTitle, mArtist, mApp;
+  TextView mPos, mDur, speedUnit, wifiTv, btTv;
   ImageView mArt, mBg;
   Btn bPrev, bPlay, bNext;
-  View mBar;
-  TextView mPos, mDur;
+  View mBar, mTimes, dotsBar;
   FrameLayout mBarBox;
-  LinearLayout dockApps, quick;
+  LinearLayout dockApps, quick, rightPanel, mCol;
   MapView map;
   Me me;
   RoadMotionView roadView;
   MapSearchHelper mapSearchHelper;
+  Pager pager;
+  View carPage;
+  View[] dots;
+  int page;
+  int panelSize = 32;
+
   boolean dark, following = true;
   int driveNightTestOverride = -1;
   boolean smoothMode = true;
+  boolean askedLocation;
+  boolean mph;
+  float lastMps = -1;
+  float heading;
+  boolean headingOk;
+  ValueAnimator rotAnim;
 
   EditText activeWhereToInput;
-
   LocationManager lm;
   Location lastLoc, geoLoc;
   long lastWeatherAt, lastGeoAt;
@@ -118,18 +161,30 @@ public class Home extends Activity {
   MediaController ctl;
   ComponentName listener;
   Bitmap lastArt;
+  MediaBrowser browser;
 
-  org.osmdroid.views.overlay.Marker homeMapMarker;
-  org.osmdroid.views.overlay.Polyline navRouteLine;
+  Marker homeMapMarker;
+  Polyline navRouteLine;
   LinearLayout navBannerBox;
-  TextView navBannerTv, navVoiceToggleTv, navCancelTv, winterIconView, weatherAlertView;
-  android.speech.tts.TextToSpeech navTts;
+  TextView navBannerTv, navVoiceToggleTv, navCancelTv, weatherAlertView;
+  TextToSpeech navTts;
   boolean navTtsReady = false;
-  String lastNavSpoken = "", lastSpokenNavQuery = "", navTargetLabel = "";
+  String lastNavSpoken = "", navTargetLabel = "";
   long lastNavVoiceMs = 0L;
   GeoPoint navTargetPt;
   int navStepIdx = 0;
   final List<NavStep> navSteps = new ArrayList<>();
+
+  Streets streets = new Streets();
+  String offlineShown;
+  String datePattern;
+  AlertDialog settingsDlg;
+  LinearLayout settingsBody;
+  int weatherCode = -1;
+  float weatherTempC = Float.NaN;
+  boolean simMotionActive = false;
+  float simSpeedMps = 0f;
+  List<ResolveInfo> favsCache;
 
   static class ServerDef {
     final String id, name, desc, url, type;
@@ -188,7 +243,7 @@ public class Home extends Activity {
     super.onCreate(b);
     mapSearchHelper = new MapSearchHelper(this);
     try {
-      org.osmdroid.config.IConfigurationProvider c = Configuration.getInstance();
+      IConfigurationProvider c = Configuration.getInstance();
       c.setUserAgentValue(USER_AGENT);
       File osm = OfflineMaps.dir(this);
       osm.mkdirs();
@@ -203,9 +258,11 @@ public class Home extends Activity {
     SharedPreferences spInit = getSharedPreferences("home", MODE_PRIVATE);
     mph = spInit.getBoolean("mph", false);
     smoothMode = spInit.getBoolean("smooth_mode", true);
+    dark = isNight();
     carController.loadTrip();
     page = 0;
     setContentView(build());
+    applyOuterTheme();
     fillApps();
     new Thread(() -> {
       try {
@@ -284,8 +341,6 @@ public class Home extends Activity {
     }
   }
 
-  boolean askedLocation;
-
   void askLocation() {
     if (askedLocation || checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) return;
     askedLocation = true;
@@ -295,8 +350,8 @@ public class Home extends Activity {
   @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
     super.onRequestPermissionsResult(req, perms, res);
     if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) {
-      street.setText(R.string.searching_gps);
-      streetLabel.setText(gpsLabel());
+      if (street != null) street.setText(R.string.searching_gps);
+      if (streetLabel != null) streetLabel.setText(gpsLabel());
       startGps();
     }
   }
@@ -323,6 +378,15 @@ public class Home extends Activity {
   final BroadcastReceiver pkgs = new BroadcastReceiver() {
     @Override public void onReceive(Context c, Intent i) { favsCache = null; fillApps(); carController.updateCanChip(); }
   };
+
+  void applyOuterTheme() {
+    if (root == null) return;
+    int[] bgColors = dark
+        ? new int[]{0xFF060913, 0xFF0F172A, 0xFF18122B, 0xFF090D16}
+        : new int[]{0xFF0A1222, 0xFF13223C, 0xFF1B2744, 0xFF0B111E};
+    root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, bgColors));
+    carController.applyCarTheme();
+  }
 
   View build() {
     root = new FrameLayout(this);
@@ -361,12 +425,6 @@ public class Home extends Activity {
     return root;
   }
 
-  static final int PANEL_AUTO = -1, PANEL_HIDDEN = 0;
-  static final int[] PANEL_CHOICES = {32, PANEL_AUTO, 20, PANEL_HIDDEN};
-  int panelSize = 32;
-  LinearLayout rightPanel, mCol;
-  View mTimes;
-
   void setPanelSize(int v) {
     panelSize = v;
     getSharedPreferences("home", MODE_PRIVATE).edit().putInt("panel_size", v).apply();
@@ -390,9 +448,9 @@ public class Home extends Activity {
     int quickH = shortScreen ? dp(124) : dp(170);
     int mediaH = innerH - quickH - dp(12);
     boolean compact = mediaH < dp(330);
-    mApp.setVisibility(compact ? View.GONE : View.VISIBLE);
-    mTimes.setVisibility(compact ? View.GONE : View.VISIBLE);
-    mCol.setPadding(dp(compact ? 16 : 26), dp(compact ? 12 : 22), dp(compact ? 16 : 26), dp(compact ? 10 : 18));
+    if (mApp != null) mApp.setVisibility(compact ? View.GONE : View.VISIBLE);
+    if (mTimes != null) mTimes.setVisibility(compact ? View.GONE : View.VISIBLE);
+    if (mCol != null) mCol.setPadding(dp(compact ? 16 : 26), dp(compact ? 12 : 22), dp(compact ? 16 : 26), dp(compact ? 10 : 18));
     int fixed = dp(compact ? 34 + 22 + 19 + 70 + 22 + 12 : 30 + 34 + 22 + 19 + 26 + 70 + 40 + 12);
     int art = Math.min(dp(196), Math.min(pw - dp(compact ? 32 : 52), mediaH - fixed));
     boolean narrow = pw - dp(compact ? 32 : 52) < dp(240);
@@ -411,6 +469,7 @@ public class Home extends Activity {
   }
 
   void sizeBtn(View v, int size, int margin) {
+    if (v == null) return;
     LinearLayout.LayoutParams l = (LinearLayout.LayoutParams) v.getLayoutParams();
     if (l.width == dp(size) && l.leftMargin == dp(margin)) return;
     l.width = l.height = dp(size);
@@ -425,7 +484,7 @@ public class Home extends Activity {
     clock = text(24, TXT, "sans-serif-medium");
     clock.setGravity(Gravity.CENTER);
     clock.setSingleLine(true);
-    clock.setOnLongClickListener(v -> { if (!open("com.jancar.settings", null)) start(new Intent(android.provider.Settings.ACTION_SETTINGS)); return true; });
+    clock.setOnLongClickListener(v -> { if (!open("com.jancar.settings", null)) start(new Intent(Settings.ACTION_SETTINGS)); return true; });
     d.addView(clock);
     dockTemp = text(10, MUTED, "sans-serif-medium");
     dockTemp.setGravity(Gravity.CENTER);
@@ -457,11 +516,6 @@ public class Home extends Activity {
     return d;
   }
 
-  Pager pager;
-  View carPage;
-  View[] dots, dotsBar;
-  int page;
-
   View buildPager() {
     pager = new Pager(this);
     clip(pager, dp(26));
@@ -479,18 +533,18 @@ public class Home extends Activity {
     dots = new View[2];
     for (int i = 0; i < 2; i++) {
       final int pg = i;
-      View d = new View(this);
+      View dot = new View(this);
       LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(7), dp(7));
       lp.leftMargin = lp.rightMargin = dp(4);
-      dl.addView(d, lp);
-      d.setOnClickListener(v -> showPage(pg));
-      dots[i] = d;
+      dl.addView(dot, lp);
+      dot.setOnClickListener(v -> showPage(pg));
+      dots[i] = dot;
     }
     dl.setOnClickListener(v -> showPage(1 - page));
     FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
     dlp.topMargin = dp(8);
     pager.addView(dl, dlp);
-    dotsBar = new View[]{dl};
+    dotsBar = dl;
     pager.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, orr, ob) -> placePages(false));
     page = 0;
     pager.post(() -> { page = 0; paintDots(); placePages(false); });
@@ -500,6 +554,7 @@ public class Home extends Activity {
   }
 
   void paintDots() {
+    if (dots == null) return;
     for (int i = 0; i < dots.length; i++) {
       GradientDrawable g = new GradientDrawable();
       g.setShape(GradientDrawable.OVAL);
@@ -517,17 +572,21 @@ public class Home extends Activity {
     paintDots();
     placePages(true);
     attachRoadAndWeatherToCurrentPage();
-    if (p == 1) carController.updateTrip();
+    if (p == 1) {
+      carController.applyCarTheme();
+      carController.updateTrip();
+    }
   }
 
   void placePages(boolean anim) {
+    if (pager == null || carPage == null) return;
     int w = pager.getWidth();
     if (w == 0) return;
     View mapBoxView = pager.getChildAt(0);
     float mx = page == 0 ? 0 : -w, cx = page == 0 ? w : 0;
     if (anim) {
-      mapBoxView.animate().translationX(mx).setDuration(smoothMode ? 180 : 240).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-      carPage.animate().translationX(cx).setDuration(smoothMode ? 180 : 240).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+      mapBoxView.animate().translationX(mx).setDuration(smoothMode ? 180 : 240).setInterpolator(new DecelerateInterpolator()).start();
+      carPage.animate().translationX(cx).setDuration(smoothMode ? 180 : 240).setInterpolator(new DecelerateInterpolator()).start();
     } else {
       mapBoxView.setTranslationX(mx);
       carPage.setTranslationX(cx);
@@ -579,7 +638,7 @@ public class Home extends Activity {
               cancel.recycle();
               if (wasFollowing) {
                 following = true;
-                if (lastLoc != null) map.getController().setCenter(new GeoPoint(lastLoc));
+                if (lastLoc != null && map != null) map.getController().setCenter(new GeoPoint(lastLoc));
               }
               showPage(to);
               return true;
@@ -622,15 +681,13 @@ public class Home extends Activity {
     return t;
   }
 
-  static final int PICK_STREETS = 42;
-
   void pickStreets() {
     Intent get = new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
     try { startActivityForResult(get, PICK_STREETS); }
     catch (Exception e) { Toast.makeText(this, R.string.car_no_gallery, Toast.LENGTH_LONG).show(); }
   }
 
-  void importStreets(final android.net.Uri uri) {
+  void importStreets(final Uri uri) {
     new Thread(() -> {
       File tmp = new File(getFilesDir(), Streets.FILE + ".tmp");
       boolean ok = false;
@@ -693,11 +750,6 @@ public class Home extends Activity {
     if (req == PICK_STREETS) importStreets(data.getData());
   }
 
-  static final float KM_PER_MI = 1.609344f;
-  boolean mph;
-  float lastMps = -1;
-  TextView speedUnit;
-
   String speedUnitLabel() { return mph ? "mph" : "km/h"; }
 
   String distance(float meters, boolean total) {
@@ -705,13 +757,6 @@ public class Home extends Activity {
     String u = mph ? " mi" : " km";
     Locale loc = Locale.getDefault();
     return v < (total ? 100 : 10) ? String.format(loc, "%.1f", v) + u : String.format(loc, "%,d", Math.round(v)) + u;
-  }
-
-  String horizonSpeedText() {
-    float activeMps = simMotionActive ? simSpeedMps : Math.max(0f, lastMps);
-    int v = Math.round(activeMps * (mph ? 2.2369363f : 3.6f));
-    if (v < 2) v = 0;
-    return v + " " + speedUnitLabel();
   }
 
   void showSpeed() {
@@ -726,13 +771,10 @@ public class Home extends Activity {
     if (on == mph) return;
     mph = on;
     getSharedPreferences("home", MODE_PRIVATE).edit().putBoolean("mph", on).apply();
-    speedUnit.setText(speedUnitLabel());
+    if (speedUnit != null) speedUnit.setText(speedUnitLabel());
     showSpeed();
     carController.updateTrip();
   }
-
-  AlertDialog settingsDlg;
-  LinearLayout settingsBody;
 
   void openSettings() {
     ScrollView sv = new ScrollView(this);
@@ -810,12 +852,11 @@ public class Home extends Activity {
     if (roadView != null) roadView.setHeadlightGlow(n);
     if (n != dark) {
       dark = n;
+      applyOuterTheme();
       if (map != null && tileUrl().isEmpty()) map.setTileSource(tiles());
       applyNight();
     }
   }
-
-  String datePattern;
 
   boolean isNight() {
     if (driveNightTestOverride == 0) return false;
@@ -823,7 +864,6 @@ public class Home extends Activity {
     int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
     return h >= 18 || h < 6;
   }
-  // --- Harita Döşemeleri & Gece Modu ---
 
   String tileUrl() {
     SharedPreferences sp = getSharedPreferences("home", MODE_PRIVATE);
@@ -852,11 +892,11 @@ public class Home extends Activity {
     return dark ? new XYTileSource("DarkDrive", 4, 19, 256, ".png",
         new String[]{"https://a.basemaps.cartocdn.com/dark_all/", "https://b.basemaps.cartocdn.com/dark_all/", "https://c.basemaps.cartocdn.com/dark_all/"}) {
       @Override public String getTileURLString(long pTileIndex) {
-        return getBaseUrl() + org.osmdroid.util.MapTileIndex.getZoom(pTileIndex)
-            + "/" + org.osmdroid.util.MapTileIndex.getX(pTileIndex)
-            + "/" + org.osmdroid.util.MapTileIndex.getY(pTileIndex) + mImageFilenameEnding;
+        return getBaseUrl() + MapTileIndex.getZoom(pTileIndex)
+            + "/" + MapTileIndex.getX(pTileIndex)
+            + "/" + MapTileIndex.getY(pTileIndex) + mImageFilenameEnding;
       }
-    } : org.osmdroid.tileprovider.tilesource.TileSourceFactory.MAPNIK;
+    } : TileSourceFactory.MAPNIK;
   }
 
   void reloadTiles() {
@@ -880,12 +920,8 @@ public class Home extends Activity {
         0f, 0f, 1f, 0f, 0f,
         0f, 0f, 0f, 1f, 0f
     };
-    map.getOverlayManager().getTilesOverlay().setColorFilter(new android.graphics.ColorMatrixColorFilter(m));
+    map.getOverlayManager().getTilesOverlay().setColorFilter(new ColorMatrixColorFilter(m));
   }
-
-  float heading;
-  boolean headingOk;
-  android.animation.ValueAnimator rotAnim;
 
   void rotateMap(float deg) {
     if (map == null || mapController.areaBox != null) return;
@@ -896,18 +932,13 @@ public class Home extends Activity {
     if (diff < -180) diff += 360;
     if (Math.abs(diff) < 1.5f) return;
     if (rotAnim != null) rotAnim.cancel();
-    rotAnim = android.animation.ValueAnimator.ofFloat(cur, cur + diff);
+    rotAnim = ValueAnimator.ofFloat(cur, cur + diff);
     rotAnim.setDuration(smoothMode ? 220 : 320);
     rotAnim.addUpdateListener(a -> {
       if (map != null && mapController.areaBox == null) map.setMapOrientation((Float) a.getAnimatedValue());
     });
     rotAnim.start();
   }
-
-  // --- Konum, GPS & Sokak Bilgisi ---
-
-  Streets streets = new Streets();
-  String offlineShown;
 
   String gpsLabel() {
     return checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -930,8 +961,8 @@ public class Home extends Activity {
     } catch (Exception ignored) {}
   }
 
-  final android.location.GnssStatus.Callback gnss = new android.location.GnssStatus.Callback() {
-    @Override public void onSatelliteStatusChanged(android.location.GnssStatus status) {
+  final GnssStatus.Callback gnss = new GnssStatus.Callback() {
+    @Override public void onSatelliteStatusChanged(GnssStatus status) {
       int used = 0;
       for (int i = 0; i < status.getSatelliteCount(); i++) {
         if (status.usedInFix(i)) used++;
@@ -1027,8 +1058,6 @@ public class Home extends Activity {
     }).start();
   }
 
-  // --- Ev Konumu, Arama ve Navigasyon / Rota ---
-
   static class NavStep {
     final GeoPoint point;
     final String instruction;
@@ -1075,16 +1104,16 @@ public class Home extends Activity {
     }
     GeoPoint hp = getSavedHomePoint();
     if (hp == null) return;
-    org.osmdroid.views.overlay.Marker m = new org.osmdroid.views.overlay.Marker(map);
+    Marker m = new Marker(map);
     m.setPosition(hp);
-    m.setAnchor(org.osmdroid.views.overlay.Marker.ANCHOR_CENTER, org.osmdroid.views.overlay.Marker.ANCHOR_BOTTOM);
+    m.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM);
     m.setTitle(getSavedHomeLabel());
-    android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(dp(44), dp(44), android.graphics.Bitmap.Config.ARGB_8888);
+    Bitmap bm = Bitmap.createBitmap(dp(44), dp(44), Bitmap.Config.ARGB_8888);
     Canvas cv = new Canvas(bm);
     Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     p.setColor(0xFF047857);
     cv.drawCircle(dp(22), dp(22), dp(19), p);
-    p.setColor(0xFFFFFFFF);
+    p.setColor(Color.WHITE);
     p.setStyle(Paint.Style.STROKE);
     p.setStrokeWidth(dp(2.5f));
     cv.drawCircle(dp(22), dp(22), dp(19), p);
@@ -1099,7 +1128,7 @@ public class Home extends Activity {
     house.lineTo(dp(33), dp(20));
     house.close();
     cv.drawPath(house, p);
-    m.setIcon(new android.graphics.drawable.BitmapDrawable(getResources(), bm));
+    m.setIcon(new BitmapDrawable(getResources(), bm));
     map.getOverlays().add(m);
     homeMapMarker = m;
     map.invalidate();
@@ -1128,19 +1157,19 @@ public class Home extends Activity {
       String foundName = q;
       try {
         String urlStr = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=tr&q="
-            + java.net.URLEncoder.encode(q, "UTF-8");
-        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(urlStr).openConnection();
+            + URLEncoder.encode(q, "UTF-8");
+        HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
         c.setRequestProperty("User-Agent", USER_AGENT);
         c.setConnectTimeout(7000);
         c.setReadTimeout(7000);
         if (c.getResponseCode() == 200) {
           String body;
-          try (InputStream in = c.getInputStream(); java.util.Scanner sc = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A")) {
+          try (InputStream in = c.getInputStream(); Scanner sc = new Scanner(in, "UTF-8").useDelimiter("\\A")) {
             body = sc.hasNext() ? sc.next() : "[]";
           }
-          org.json.JSONArray arr = new org.json.JSONArray(body);
+          JSONArray arr = new JSONArray(body);
           if (arr.length() > 0) {
-            org.json.JSONObject o = arr.getJSONObject(0);
+            JSONObject o = arr.getJSONObject(0);
             target = new GeoPoint(o.getDouble("lat"), o.getDouble("lon"));
             String dn = o.optString("display_name", q);
             foundName = dn.split(",")[0].trim();
@@ -1221,41 +1250,40 @@ public class Home extends Activity {
     }).start();
   }
 
-  private boolean tryOsrmRoute(String baseUrl, GeoPoint a, GeoPoint b, List<GeoPoint> outPoly, List<NavStep> outSteps) {
-    java.net.HttpURLConnection c = null;
+  boolean tryOsrmRoute(String baseUrl, GeoPoint a, GeoPoint b, List<GeoPoint> outPoly, List<NavStep> outSteps) {
+    HttpURLConnection c = null;
     try {
       String base = baseUrl.endsWith("/") ? baseUrl : (baseUrl + "/");
-      String u = base + Locale.US.getLanguage() + "";
       String url = base + String.format(Locale.US, "%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=true",
           a.getLongitude(), a.getLatitude(), b.getLongitude(), b.getLatitude());
-      c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+      c = (HttpURLConnection) new URL(url).openConnection();
       c.setConnectTimeout(6500);
       c.setReadTimeout(7500);
       c.setRequestProperty("User-Agent", USER_AGENT);
       c.setRequestProperty("Connection", "close");
       if (c.getResponseCode() != 200) return false;
       String body;
-      try (InputStream in = c.getInputStream(); java.util.Scanner sc = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A")) {
+      try (InputStream in = c.getInputStream(); Scanner sc = new Scanner(in, "UTF-8").useDelimiter("\\A")) {
         body = sc.hasNext() ? sc.next() : "";
       }
-      org.json.JSONObject j = new org.json.JSONObject(body);
-      org.json.JSONArray routes = j.optJSONArray("routes");
+      JSONObject j = new JSONObject(body);
+      JSONArray routes = j.optJSONArray("routes");
       if (!"Ok".equalsIgnoreCase(j.optString("code")) || routes == null || routes.length() == 0) return false;
-      org.json.JSONObject r0 = routes.getJSONObject(0);
-      org.json.JSONArray coords = r0.getJSONObject("geometry").getJSONArray("coordinates");
+      JSONObject r0 = routes.getJSONObject(0);
+      JSONArray coords = r0.getJSONObject("geometry").getJSONArray("coordinates");
       for (int i = 0; i < coords.length(); i++) {
-        org.json.JSONArray pt = coords.getJSONArray(i);
+        JSONArray pt = coords.getJSONArray(i);
         outPoly.add(new GeoPoint(pt.getDouble(1), pt.getDouble(0)));
       }
-      org.json.JSONArray legs = r0.optJSONArray("legs");
+      JSONArray legs = r0.optJSONArray("legs");
       if (legs != null && legs.length() > 0) {
-        org.json.JSONArray stArr = legs.getJSONObject(0).optJSONArray("steps");
+        JSONArray stArr = legs.getJSONObject(0).optJSONArray("steps");
         if (stArr != null) {
           for (int i = 0; i < stArr.length(); i++) {
-            org.json.JSONObject st = stArr.getJSONObject(i);
-            org.json.JSONObject man = st.optJSONObject("maneuver");
+            JSONObject st = stArr.getJSONObject(i);
+            JSONObject man = st.optJSONObject("maneuver");
             if (man != null) {
-              org.json.JSONArray loc = man.optJSONArray("location");
+              JSONArray loc = man.optJSONArray("location");
               String road = st.optString("name", "");
               String type = man.optString("type", "");
               String mod = man.optString("modifier", "");
@@ -1276,9 +1304,9 @@ public class Home extends Activity {
   }
 
   boolean tryValhallaUrl(String endpoint, GeoPoint a, GeoPoint b, List<GeoPoint> outPoly, List<NavStep> outSteps) {
-    java.net.HttpURLConnection c = null;
+    HttpURLConnection c = null;
     try {
-      c = (java.net.HttpURLConnection) new java.net.URL(endpoint).openConnection();
+      c = (HttpURLConnection) new URL(endpoint).openConnection();
       c.setRequestMethod("POST");
       c.setDoOutput(true);
       c.setConnectTimeout(6500);
@@ -1289,26 +1317,26 @@ public class Home extends Activity {
       String payload = String.format(Locale.US,
           "{\"locations\":[{\"lat\":%.6f,\"lon\":%.6f},{\"lat\":%.6f,\"lon\":%.6f}],\"costing\":\"auto\",\"directions_options\":{\"language\":\"tr-TR\"}}",
           a.getLatitude(), a.getLongitude(), b.getLatitude(), b.getLongitude());
-      try (java.io.OutputStream os = c.getOutputStream()) {
+      try (OutputStream os = c.getOutputStream()) {
         os.write(payload.getBytes("UTF-8"));
       }
       if (c.getResponseCode() != 200) return false;
       String body;
-      try (InputStream in = c.getInputStream(); java.util.Scanner sc = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A")) {
+      try (InputStream in = c.getInputStream(); Scanner sc = new Scanner(in, "UTF-8").useDelimiter("\\A")) {
         body = sc.hasNext() ? sc.next() : "";
       }
-      org.json.JSONObject j = new org.json.JSONObject(body);
-      org.json.JSONObject trip = j.optJSONObject("trip");
+      JSONObject j = new JSONObject(body);
+      JSONObject trip = j.optJSONObject("trip");
       if (trip == null) return false;
-      org.json.JSONArray legs = trip.optJSONArray("legs");
+      JSONArray legs = trip.optJSONArray("legs");
       if (legs == null || legs.length() == 0) return false;
       for (int i = 0; i < legs.length(); i++) {
-        org.json.JSONObject leg = legs.getJSONObject(i);
+        JSONObject leg = legs.getJSONObject(i);
         decodeValhallaPolyline(leg.optString("shape", ""), outPoly);
-        org.json.JSONArray mans = leg.optJSONArray("maneuvers");
+        JSONArray mans = leg.optJSONArray("maneuvers");
         if (mans != null) {
           for (int m = 0; m < mans.length(); m++) {
-            org.json.JSONObject mn = mans.getJSONObject(m);
+            JSONObject mn = mans.getJSONObject(m);
             String inst = mn.optString("instruction", "");
             int bIdx = mn.optInt("begin_shape_index", 0);
             if (!inst.isEmpty() && bIdx >= 0 && bIdx < outPoly.size()) {
@@ -1350,27 +1378,27 @@ public class Home extends Activity {
   }
 
   boolean tryBrouterUrl(String base, GeoPoint a, GeoPoint b, List<GeoPoint> outPoly, List<NavStep> outSteps) {
-    java.net.HttpURLConnection c = null;
+    HttpURLConnection c = null;
     try {
       String sep = base.contains("?") ? "&" : "?";
       String url = base + sep + String.format(Locale.US, "lonlats=%.6f,%.6f|%.6f,%.6f&format=geojson",
           a.getLongitude(), a.getLatitude(), b.getLongitude(), b.getLatitude());
-      c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+      c = (HttpURLConnection) new URL(url).openConnection();
       c.setConnectTimeout(6500);
       c.setReadTimeout(7500);
       c.setRequestProperty("User-Agent", USER_AGENT);
       c.setRequestProperty("Connection", "close");
       if (c.getResponseCode() != 200) return false;
       String body;
-      try (InputStream in = c.getInputStream(); java.util.Scanner sc = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A")) {
+      try (InputStream in = c.getInputStream(); Scanner sc = new Scanner(in, "UTF-8").useDelimiter("\\A")) {
         body = sc.hasNext() ? sc.next() : "";
       }
-      org.json.JSONObject j = new org.json.JSONObject(body);
-      org.json.JSONArray feats = j.optJSONArray("features");
+      JSONObject j = new JSONObject(body);
+      JSONArray feats = j.optJSONArray("features");
       if (feats == null || feats.length() == 0) return false;
-      org.json.JSONArray coords = feats.getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates");
+      JSONArray coords = feats.getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates");
       for (int i = 0; i < coords.length(); i++) {
-        org.json.JSONArray pt = coords.getJSONArray(i);
+        JSONArray pt = coords.getJSONArray(i);
         outPoly.add(new GeoPoint(pt.getDouble(1), pt.getDouble(0)));
       }
       if (!outPoly.isEmpty()) {
@@ -1399,7 +1427,7 @@ public class Home extends Activity {
       map.getOverlays().remove(navRouteLine);
       navRouteLine = null;
     }
-    org.osmdroid.views.overlay.Polyline line = new org.osmdroid.views.overlay.Polyline();
+    Polyline line = new Polyline();
     line.setPoints(pts);
     line.getOutlinePaint().setColor(0xFF2563EB);
     line.getOutlinePaint().setStrokeWidth(dp(7));
@@ -1492,22 +1520,17 @@ public class Home extends Activity {
     lastNavSpoken = text;
     lastNavVoiceMs = now;
     if (navTts == null) {
-      navTts = new android.speech.tts.TextToSpeech(this, status -> {
-        if (status == android.speech.tts.TextToSpeech.SUCCESS && navTts != null) {
+      navTts = new TextToSpeech(this, status -> {
+        if (status == TextToSpeech.SUCCESS && navTts != null) {
           navTts.setLanguage(new Locale("tr", "TR"));
           navTtsReady = true;
-          navTts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nav_utt");
+          navTts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav_utt");
         }
       });
     } else if (navTtsReady) {
-      navTts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nav_utt");
+      navTts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav_utt");
     }
   }
-
-  // --- Hava Durumu & Simülasyon ---
-
-  int weatherCode = -1;
-  float weatherTempC = Float.NaN;
 
   void maybeWeather() {
     if (lastLoc == null) return;
@@ -1518,16 +1541,16 @@ public class Home extends Activity {
     new Thread(() -> {
       try {
         String u = String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current_weather=true", lat, lon);
-        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+        HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
         c.setConnectTimeout(6000);
         c.setReadTimeout(6000);
         c.setRequestProperty("User-Agent", USER_AGENT);
         if (c.getResponseCode() == 200) {
           String body;
-          try (InputStream in = c.getInputStream(); java.util.Scanner sc = new java.util.Scanner(in, "UTF-8").useDelimiter("\\A")) {
+          try (InputStream in = c.getInputStream(); Scanner sc = new Scanner(in, "UTF-8").useDelimiter("\\A")) {
             body = sc.hasNext() ? sc.next() : "";
           }
-          org.json.JSONObject j = new org.json.JSONObject(body).optJSONObject("current_weather");
+          JSONObject j = new JSONObject(body).optJSONObject("current_weather");
           if (j != null) {
             final int code = j.optInt("weathercode", -1);
             final float temp = (float) j.optDouble("temperature", Double.NaN);
@@ -1559,9 +1582,6 @@ public class Home extends Activity {
       }
     }
   }
-
-  boolean simMotionActive = false;
-  float simSpeedMps = 0f;
 
   void openSimulationTestMenu() {
     String[] items = {
@@ -1610,10 +1630,6 @@ public class Home extends Activity {
         .setOnDismissListener(x -> immersive())
         .show();
   }
-
-  // --- Uygulama Çekmecesi (Drawer) & Kısayollar ---
-
-  List<ResolveInfo> favsCache;
 
   List<ResolveInfo> favs() {
     if (favsCache != null) return favsCache;
@@ -1769,9 +1785,6 @@ public class Home extends Activity {
     immersive();
   }
 
-  // --- Durum Çubuğu (Wi-Fi / Bluetooth / Ses) ---
-
-  TextView wifiTv, btTv;
   final BroadcastReceiver netBt = new BroadcastReceiver() {
     @Override public void onReceive(Context c, Intent i) { refreshStatusIcons(); }
   };
@@ -1782,30 +1795,30 @@ public class Home extends Activity {
     wifiTv = text(14, TXT, "sans-serif-medium");
     wifiTv.setGravity(Gravity.CENTER);
     wifiTv.setPadding(dp(12), dp(10), dp(12), dp(10));
-    wifiTv.setOnClickListener(v -> start(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)));
+    wifiTv.setOnClickListener(v -> start(new Intent(Settings.ACTION_WIFI_SETTINGS)));
     press(wifiTv);
     quick.addView(wifiTv, new LinearLayout.LayoutParams(0, -2, 1f));
 
     btTv = text(14, TXT, "sans-serif-medium");
     btTv.setGravity(Gravity.CENTER);
     btTv.setPadding(dp(12), dp(10), dp(12), dp(10));
-    btTv.setOnClickListener(v -> start(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)));
+    btTv.setOnClickListener(v -> start(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));
     press(btTv);
     quick.addView(btTv, new LinearLayout.LayoutParams(0, -2, 1f));
 
     TextView vol = chip("🔊");
     vol.setOnClickListener(v -> {
-      android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
-      if (am != null) am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_SAME, android.media.AudioManager.FLAG_SHOW_UI);
+      AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+      if (am != null) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI);
     });
     quick.addView(vol);
   }
 
   void startStatus() {
     IntentFilter f = new IntentFilter();
-    f.addAction(android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION);
-    f.addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED);
-    f.addAction(android.bluetooth.BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED);
+    f.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
+    f.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
+    f.addAction(BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED);
     registerReceiverCompat(netBt, f, true);
     refreshStatusIcons();
   }
@@ -1813,12 +1826,12 @@ public class Home extends Activity {
   void refreshStatusIcons() {
     boolean wifiOn = false;
     try {
-      android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+      WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
       wifiOn = wm != null && wm.isWifiEnabled();
     } catch (Exception ignored) {}
     boolean btOn = false;
     try {
-      android.bluetooth.BluetoothAdapter ba = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+      BluetoothAdapter ba = BluetoothAdapter.getDefaultAdapter();
       btOn = ba != null && ba.isEnabled();
     } catch (Exception ignored) {}
     if (wifiTv != null) {
@@ -1843,10 +1856,6 @@ public class Home extends Activity {
       for (int i = 0; i < vg.getChildCount(); i++) enlargeWifiBluetoothIcons(vg.getChildAt(i));
     }
   }
-
-  // --- Medya Oynatıcı ---
-
-  android.media.browse.MediaBrowser browser;
 
   View buildMedia() {
     FrameLayout box = glassBg(dp(26));
@@ -2055,8 +2064,6 @@ public class Home extends Activity {
     return min + ":" + String.format(Locale.US, "%02d", sec);
   }
 
-  // --- Yardımcı Görseller, Çizimler ve Başlatıcılar ---
-
   int dp(float v) { return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics())); }
 
   TextView text(float sp, int color, String family) {
@@ -2116,7 +2123,7 @@ public class Home extends Activity {
     down.setColor(0x33FFFFFF);
     down.setCornerRadius(dp(14));
     sld.addState(new int[]{android.R.attr.state_pressed}, down);
-    sld.addState(new int[]{}, new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+    sld.addState(new int[]{}, new ColorDrawable(Color.TRANSPARENT));
     v.setForeground(sld);
   }
 
@@ -2202,7 +2209,7 @@ public class Home extends Activity {
     }
     @Override public void setAlpha(int a) { p.setAlpha(a); }
     @Override public void setColorFilter(android.graphics.ColorFilter cf) { p.setColorFilter(cf); }
-    @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
   }
 
   class Gear extends Drawable {
@@ -2223,7 +2230,7 @@ public class Home extends Activity {
     }
     @Override public void setAlpha(int a) { p.setAlpha(a); }
     @Override public void setColorFilter(android.graphics.ColorFilter cf) { p.setColorFilter(cf); }
-    @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
   }
 
   class Dots extends Drawable {
@@ -2240,7 +2247,7 @@ public class Home extends Activity {
     }
     @Override public void setAlpha(int a) { p.setAlpha(a); }
     @Override public void setColorFilter(android.graphics.ColorFilter cf) { p.setColorFilter(cf); }
-    @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
   }
 
   static class Btn extends View {
