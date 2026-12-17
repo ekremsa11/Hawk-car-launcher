@@ -65,6 +65,7 @@ public class CarController {
         sceneView.setNightGlow(active);
       }
       applyCarTheme();
+      showCar();
     }
   }
 
@@ -95,7 +96,12 @@ public class CarController {
 
   public View buildCarView(View.OnClickListener onTestMenuClick) {
     home.loadTrip();
-    FrameLayout c = new FrameLayout(home);
+    FrameLayout c = new FrameLayout(home) {
+      @Override
+      public boolean onInterceptTouchEvent(MotionEvent ev) {
+        return false;
+      }
+    };
     home.clip(c, home.dp(26));
 
     sceneView = new CarSceneView(home);
@@ -105,16 +111,30 @@ public class CarController {
     sceneView.setSpeedMps(currentSpeedMps);
     c.addView(sceneView, new FrameLayout.LayoutParams(-1, -1));
 
-    carShade = new View(home);
+    carShade = new View(home) {
+      @Override
+      public boolean dispatchTouchEvent(MotionEvent ev) {
+        return false;
+      }
+    };
+    carShade.setClickable(false);
+    carShade.setFocusable(false);
     c.addView(carShade, new FrameLayout.LayoutParams(-1, -1));
 
-    carPhotoView = new ImageView(home);
+    carPhotoView = new ImageView(home) {
+      @Override
+      public boolean dispatchTouchEvent(MotionEvent ev) {
+        return false;
+      }
+    };
+    carPhotoView.setClickable(false);
+    carPhotoView.setFocusable(false);
     carPhotoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
     carPhotoView.setAdjustViewBounds(true);
     carPhotoView.setElevation(home.dp(8));
     FrameLayout.LayoutParams carLp = new FrameLayout.LayoutParams(
         home.dp(296), home.dp(200), Gravity.CENTER);
-    carLp.topMargin = home.dp(22);
+    carLp.topMargin = home.dp(26);
     c.addView(carPhotoView, carLp);
 
     LinearLayout col = new LinearLayout(home);
@@ -174,7 +194,12 @@ public class CarController {
     head.addView(settingsGear, new LinearLayout.LayoutParams(home.dp(46), home.dp(46)));
 
     col.addView(head);
-    col.addView(new View(home), new LinearLayout.LayoutParams(-1, 0, 1f));
+    col.addView(new View(home) {
+      @Override
+      public boolean dispatchTouchEvent(MotionEvent ev) {
+        return false;
+      }
+    }, new LinearLayout.LayoutParams(-1, 0, 1f));
 
     LinearLayout stats = new LinearLayout(home);
     stats.setGravity(Gravity.CENTER_VERTICAL);
@@ -426,6 +451,7 @@ public class CarController {
     carMax.setText(maxShown + " " + home.speedUnitLabel());
     carTotal.setText(home.distance(home.totalM, true));
     carStart.setText(active ? "Başlangıç: " + DateFormat.getTimeFormat(home).format(new Date(home.tripStart)) : "");
+    if (sceneView != null) sceneView.invalidate();
   }
 
   private class CarSceneView extends View {
@@ -553,6 +579,17 @@ public class CarController {
       return c * c * 0.65f + c * 0.35f;
     }
 
+    private String resolveTempLabel() {
+      if (home.wVal != null && home.wVal.getText() != null) {
+        String raw = home.wVal.getText().toString().trim();
+        int deg = raw.indexOf('°');
+        if (deg > 0) {
+          return raw.substring(0, deg + 1).trim();
+        }
+      }
+      return "2°";
+    }
+
     @Override
     protected void onDraw(Canvas cv) {
       float w = getWidth();
@@ -575,28 +612,21 @@ public class CarController {
       skyPaint.setShader(new LinearGradient(0f, 0f, 0f, horizonY + home.dp(10f), skyTop, skyBot, Shader.TileMode.CLAMP));
       cv.drawRect(0f, 0f, w, horizonY + home.dp(10f), skyPaint);
 
-      float sunX = w * 0.35f;
+      float sunX = w * 0.23f;
       float sunY = horizonY - home.dp(24f);
       if (!night) {
         sunGlowPaint.setColor(0x4DFBBF24);
-        cv.drawCircle(sunX, sunY, home.dp(22f), sunGlowPaint);
+        cv.drawCircle(sunX, sunY, home.dp(20f), sunGlowPaint);
         sunCorePaint.setColor(0xFFFDE047);
-        cv.drawCircle(sunX, sunY, home.dp(10f), sunCorePaint);
+        cv.drawCircle(sunX, sunY, home.dp(9.5f), sunCorePaint);
       } else {
         sunCorePaint.setColor(0xFFE2E8F0);
         cv.drawCircle(sunX, sunY, home.dp(8.5f), sunCorePaint);
       }
 
-      String tempOnly = "";
-      if (home.wVal != null && home.wVal.getText() != null) {
-        String raw = home.wVal.getText().toString();
-        int deg = raw.indexOf('°');
-        if (deg > 0) {
-          tempOnly = raw.substring(0, deg + 1).trim();
-        }
-      }
+      String tempOnly = resolveTempLabel();
       if (!tempOnly.isEmpty()) {
-        cv.drawText(tempOnly, sunX + home.dp(22f), sunY + home.dp(5f), tempTextPaint);
+        cv.drawText(tempOnly, sunX + home.dp(18f), sunY + home.dp(5f), tempTextPaint);
       }
 
       ridgeFarPaint.setColor(night ? 0xFF18283C : 0xFF607991);
