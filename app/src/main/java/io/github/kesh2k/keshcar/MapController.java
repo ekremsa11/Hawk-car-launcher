@@ -7,32 +7,29 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
-import android.text.InputType;
 import android.text.TextUtils;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.MapView;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Scanner;
 
 public class MapController {
   private final Home home;
@@ -64,7 +61,7 @@ public class MapController {
     mv.getController().setZoom(16.0);
     GeoPoint startPt = home.lastLoc != null
         ? new GeoPoint(home.lastLoc.getLatitude(), home.lastLoc.getLongitude())
-        : new GeoPoint(39.9089, 30.0067); // Bozüyük varsayılan merkez
+        : new GeoPoint(39.9089, 30.0067);
     mv.getController().setCenter(startPt);
     mv.setTileSource(home.tiles());
     home.map = mv;
@@ -87,10 +84,6 @@ public class MapController {
     });
 
     box.addView(mv, new FrameLayout.LayoutParams(-1, -1));
-
-    if (home.roadView == null) {
-      home.roadView = new RoadMotionView(home);
-    }
 
     buildTopControls(box);
     buildBottomStreetBar(box);
@@ -183,7 +176,7 @@ public class MapController {
     TextView st = home.text(16, Home.TXT, "sans-serif-medium");
     st.setSingleLine(true);
     st.setEllipsize(TextUtils.TruncateAt.END);
-    st.setText(R.string.searching_gps);
+    st.setText("GPS aranıyor...");
     home.street = st;
     infoCol.addView(st);
 
@@ -259,8 +252,16 @@ public class MapController {
         .show();
   }
 
+  private void addSectionTitle(LinearLayout col, String titleText) {
+    TextView h = home.text(12, Home.MUTED, "sans-serif-medium");
+    h.setLetterSpacing(0.12f);
+    h.setText(titleText);
+    h.setPadding(0, home.dp(col.getChildCount() == 0 ? 8 : 22), 0, home.dp(8));
+    col.addView(h);
+  }
+
   public void fillMapSettings(LinearLayout col) {
-    home.settingsHead(col, R.string.settings_map_server);
+    addSectionTitle(col, "HARİTA SUNUCUSU");
     SharedPreferences sp = home.getSharedPreferences("home", Context.MODE_PRIVATE);
     String curTileId = sp.getString("tile_server", "osm");
 
@@ -283,7 +284,7 @@ public class MapController {
     tileScroll.addView(tileRow);
     col.addView(tileScroll);
 
-    home.settingsHead(col, R.string.settings_route_server);
+    addSectionTitle(col, "ROTA SUNUCUSU");
     String curRouteId = sp.getString("route_provider", "auto");
     HorizontalScrollView routeScroll = new HorizontalScrollView(home);
     routeScroll.setHorizontalScrollBarEnabled(false);
@@ -304,7 +305,7 @@ public class MapController {
     routeScroll.addView(routeRow);
     col.addView(routeScroll);
 
-    home.settingsHead(col, R.string.settings_offline);
+    addSectionTitle(col, "ÇEVRİMDIŞI HARİTA");
     LinearLayout offRow = new LinearLayout(home);
     offRow.setOrientation(LinearLayout.HORIZONTAL);
 
@@ -448,7 +449,11 @@ public class MapController {
       int yMax = latToTileY(s, zoom);
       int total = Math.max(1, (Math.abs(xMax - xMin) + 1) * (Math.abs(yMax - yMin) + 1));
       int count = 0;
+      File outDir = new File(OfflineMaps.dir(home), "tiles/osm/" + zoom);
+      outDir.mkdirs();
       for (int x = Math.min(xMin, xMax); x <= Math.max(xMin, xMax) && count < 80; x++) {
+        File xDir = new File(outDir, String.valueOf(x));
+        xDir.mkdirs();
         for (int y = Math.min(yMin, yMax); y <= Math.max(yMin, yMax) && count < 80; y++) {
           count++;
           try {
@@ -459,11 +464,17 @@ public class MapController {
             c.setRequestProperty("User-Agent", Home.USER_AGENT);
             if (c.getResponseCode() == 200) {
               byte[] bytes;
-              try (InputStream in = c.getInputStream(); Scanner sc = new Scanner(in, "ISO-8859-1").useDelimiter("\\A")) {
-                bytes = sc.hasNext() ? sc.next().getBytes("ISO-8859-1") : new byte[0];
+              try (InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream()) {
+                byte[] buf = new byte[4096];
+                int r;
+                while ((r = in.read(buf)) != -1) bos.write(buf, 0, r);
+                bytes = bos.toByteArray();
               }
               if (bytes.length > 0) {
-                OfflineMaps.putTile(home, "osm", zoom, x, y, bytes);
+                File tileFile = new File(xDir, y + ".png");
+                try (FileOutputStream fos = new FileOutputStream(tileFile)) {
+                  fos.write(bytes);
+                }
                 saved++;
               }
             }
