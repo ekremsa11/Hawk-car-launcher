@@ -127,7 +127,7 @@ public class CarController {
     titles.setOrientation(LinearLayout.VERTICAL);
     TextView k = home.text(11, Home.MUTED, "sans-serif-medium");
     k.setLetterSpacing(0.14f);
-    k.setText(R.string.car_kicker);
+    k.setText("ARABAM");
     titles.addView(k);
 
     carTitle = home.text(28, Home.TXT, "sans-serif-black");
@@ -182,10 +182,10 @@ public class CarController {
     stats.setBackground(carBg);
     stats.setPadding(home.dp(12), home.dp(8), home.dp(12), home.dp(8));
 
-    carTrip = stat(stats, R.string.car_trip, true);
-    carTime = stat(stats, R.string.car_time, false);
-    carMax = stat(stats, R.string.car_max_speed, false);
-    carTotal = stat(stats, R.string.car_total, false);
+    carTrip = stat(stats, "YOLCULUK", true);
+    carTime = stat(stats, "SÜRÜŞ", false);
+    carMax = stat(stats, "EN YÜKSEK HIZ", false);
+    carTotal = stat(stats, "TOPLAM", false);
 
     col.addView(stats, new LinearLayout.LayoutParams(-1, home.dp(66)));
 
@@ -214,7 +214,7 @@ public class CarController {
     }
   }
 
-  private TextView stat(LinearLayout parent, int label, boolean first) {
+  private TextView stat(LinearLayout parent, String label, boolean first) {
     LinearLayout col = new LinearLayout(home);
     col.setOrientation(LinearLayout.VERTICAL);
     col.setGravity(Gravity.CENTER);
@@ -422,8 +422,7 @@ public class CarController {
     int maxShown = Math.round(max / (home.mph ? Home.KM_PER_MI : 1f));
     carMax.setText(maxShown + " " + home.speedUnitLabel());
     carTotal.setText(home.distance(home.totalM, true));
-    carStart.setText(active ? home.getString(R.string.car_trip_since,
-        DateFormat.getTimeFormat(home).format(new Date(home.tripStart))) : "");
+    carStart.setText(active ? "Başlangıç: " + DateFormat.getTimeFormat(home).format(new Date(home.tripStart)) : "");
   }
 
   private class CarSceneView extends View {
