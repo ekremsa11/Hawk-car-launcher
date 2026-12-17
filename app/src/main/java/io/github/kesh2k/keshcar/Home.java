@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -102,6 +103,7 @@ import java.util.Scanner;
 public class Home extends Activity {
   static final int TXT = 0xFFF8FAFC, MUTED = 0xB8CBD5E1, ACCENT = 0xFF38BDF8, GLASS = 0xD90B1120, LINE = 0x3394A3B8;
   static final String USER_AGENT = "KeshCar/1.0 (+https://github.com/Kesh-2k/kesh-car-launcher)";
+  static final String NOTHING_PLAYING_STR = "Şu an çalan yok";
 
   static final String[][][] DEFAULTS = {
       {{"com.waze", null}},
@@ -135,7 +137,7 @@ public class Home extends Activity {
   LinearLayout dockApps, quick, rightPanel, mCol;
   MapView map;
   Me me;
-  RoadMotionView roadView;
+  View roadView;
   MapSearchHelper mapSearchHelper;
   Pager pager;
   View carPage;
@@ -241,7 +243,7 @@ public class Home extends Activity {
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
-    mapSearchHelper = new MapSearchHelper(this);
+    try { mapSearchHelper = new MapSearchHelper(this); } catch (Exception ignored) {}
     try {
       IConfigurationProvider c = Configuration.getInstance();
       c.setUserAgentValue(USER_AGENT);
@@ -312,7 +314,9 @@ public class Home extends Activity {
       try { map.onPause(); } catch (Exception ignored) {}
     }
     if (carController.tripLoaded) carController.saveTrip();
-    if (mapSearchHelper != null) mapSearchHelper.releaseNavAudioDucking();
+    if (mapSearchHelper != null) {
+      try { mapSearchHelper.releaseNavAudioDucking(); } catch (Exception ignored) {}
+    }
   }
 
   @Override protected void onStop() {
@@ -350,7 +354,7 @@ public class Home extends Activity {
   @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
     super.onRequestPermissionsResult(req, perms, res);
     if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) {
-      if (street != null) street.setText(R.string.searching_gps);
+      if (street != null) street.setText("GPS aranıyor...");
       if (streetLabel != null) streetLabel.setText(gpsLabel());
       startGps();
     }
@@ -684,7 +688,7 @@ public class Home extends Activity {
   void pickStreets() {
     Intent get = new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
     try { startActivityForResult(get, PICK_STREETS); }
-    catch (Exception e) { Toast.makeText(this, R.string.car_no_gallery, Toast.LENGTH_LONG).show(); }
+    catch (Exception e) { Toast.makeText(this, "Dosya seçici açılamadı", Toast.LENGTH_LONG).show(); }
   }
 
   void importStreets(final Uri uri) {
@@ -708,7 +712,7 @@ public class Home extends Activity {
       } else tmp.delete();
       final Streets loaded = fresh != null && fresh.ready ? fresh : null;
       ui.post(() -> {
-        Toast.makeText(this, loaded != null ? R.string.streets_imported : R.string.streets_invalid, Toast.LENGTH_LONG).show();
+        Toast.makeText(this, loaded != null ? "Sokak verisi yüklendi" : "Geçersiz sokak dosyası", Toast.LENGTH_LONG).show();
         if (loaded != null) { streets = loaded; offlineShown = null; maybeStreet(); }
       });
     }).start();
@@ -783,9 +787,9 @@ public class Home extends Activity {
     settingsBody.setPadding(dp(24), dp(4), dp(24), dp(8));
     sv.addView(settingsBody);
     settingsDlg = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-        .setTitle(R.string.settings)
+        .setTitle("Ayarlar")
         .setView(sv)
-        .setPositiveButton(R.string.close, null)
+        .setPositiveButton("Kapat", null)
         .create();
     settingsDlg.setOnDismissListener(d -> { settingsDlg = null; settingsBody = null; immersive(); });
     fillSettings();
@@ -799,9 +803,9 @@ public class Home extends Activity {
 
     mapController.fillMapSettings(col);
 
-    settingsHead(col, R.string.settings_units);
+    settingsHead(col, "BİRİMLER");
     LinearLayout units = new LinearLayout(this);
-    TextView km = choice(getString(R.string.units_metric), !mph), mi = choice(getString(R.string.units_imperial), mph);
+    TextView km = choice("km/h", !mph), mi = choice("mph", mph);
     km.setOnClickListener(v -> { setMph(false); fillSettings(); });
     mi.setOnClickListener(v -> { setMph(true); fillSettings(); });
     units.addView(km);
@@ -810,12 +814,12 @@ public class Home extends Activity {
     units.addView(mi, ml);
     col.addView(units);
 
-    settingsHead(col, R.string.settings_panel);
+    settingsHead(col, "SAĞ PANEL");
     LinearLayout panel = new LinearLayout(this);
-    int[] labels = {R.string.panel_medium, R.string.panel_auto, R.string.panel_small, R.string.panel_hidden};
+    String[] labels = {"Geniş (%32)", "Otomatik", "Dar (%20)", "Gizli"};
     for (int i = 0; i < PANEL_CHOICES.length; i++) {
       final int v = PANEL_CHOICES[i];
-      TextView t = choice(getString(labels[i]), panelSize == v);
+      TextView t = choice(labels[i], panelSize == v);
       t.setOnClickListener(x -> { setPanelSize(v); fillSettings(); });
       LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-2, -2);
       if (i > 0) pl.leftMargin = dp(10);
@@ -824,10 +828,10 @@ public class Home extends Activity {
     col.addView(panel);
   }
 
-  void settingsHead(LinearLayout col, int res) {
+  void settingsHead(LinearLayout col, String title) {
     TextView h = text(12, MUTED, "sans-serif-medium");
     h.setLetterSpacing(0.12f);
-    h.setText(res);
+    h.setText(title);
     h.setPadding(0, dp(col.getChildCount() == 0 ? 8 : 22), 0, dp(8));
     col.addView(h);
   }
@@ -849,7 +853,6 @@ public class Home extends Activity {
     if (datePattern == null) datePattern = DateFormat.getBestDateTimePattern(loc, "EEEddMM");
     setIfChanged(dockTemp, new SimpleDateFormat(datePattern, loc).format(now).replace(".", "").replace(",", "").toUpperCase(loc));
     boolean n = isNight();
-    if (roadView != null) roadView.setHeadlightGlow(n);
     if (n != dark) {
       dark = n;
       applyOuterTheme();
@@ -942,7 +945,7 @@ public class Home extends Activity {
 
   String gpsLabel() {
     return checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        ? getString(R.string.you_are_on) : getString(R.string.gps_permission);
+        ? "Şu anki yol" : "Konum izni gerekli";
   }
 
   void startGps() {
@@ -1020,13 +1023,6 @@ public class Home extends Activity {
 
   void maybeStreet() {
     if (lastLoc == null || street == null) return;
-    String hit = streets.find(lastLoc.getLatitude(), lastLoc.getLongitude());
-    if (hit != null && !hit.isEmpty()) {
-      offlineShown = hit;
-      setIfChanged(street, hit);
-      setIfChanged(streetLabel, getString(R.string.you_are_on));
-      return;
-    }
     long now = SystemClock.elapsedRealtime();
     if (geoLoc != null && geoLoc.distanceTo(lastLoc) < 35f && now - lastGeoAt < 25_000L) return;
     if (now - lastGeoAt < 5_000L) return;
@@ -1050,7 +1046,7 @@ public class Home extends Activity {
       ui.post(() -> {
         if (res != null && !res.trim().isEmpty()) {
           setIfChanged(street, res.trim());
-          setIfChanged(streetLabel, getString(R.string.you_are_on));
+          setIfChanged(streetLabel, "Şu anki yol");
         } else if (offlineShown == null) {
           setIfChanged(street, String.format(Locale.US, "%.4f, %.4f", lat, lon));
         }
@@ -1565,9 +1561,6 @@ public class Home extends Activity {
   private void applyWeatherState(int code, float temp) {
     weatherCode = code;
     weatherTempC = temp;
-    if (roadView != null) {
-      roadView.setWeatherCode(code);
-    }
     if (weatherAlertView != null) {
       boolean snowOrIce = (code >= 71 && code <= 77) || code == 85 || code == 86 || (!Float.isNaN(temp) && temp <= 0f);
       boolean rain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
@@ -1601,13 +1594,11 @@ public class Home extends Activity {
             simSpeedMps = 65f / 3.6f;
             showSpeed();
             carController.loadCarImage();
-            if (roadView != null) roadView.setSimulatedMotion(true, simSpeedMps);
           } else if (w == 1) {
             simMotionActive = true;
             simSpeedMps = 0f;
             showSpeed();
             carController.loadCarImage();
-            if (roadView != null) roadView.setSimulatedMotion(true, 0f);
           } else if (w == 2) {
             applyWeatherState(61, 8f);
           } else if (w == 3) {
@@ -1621,7 +1612,6 @@ public class Home extends Activity {
             simMotionActive = false;
             simSpeedMps = 0f;
             driveNightTestOverride = -1;
-            if (roadView != null) roadView.setSimulatedMotion(false, 0f);
             showSpeed();
             carController.loadCarImage();
             updateClock();
@@ -1858,7 +1848,10 @@ public class Home extends Activity {
   }
 
   View buildMedia() {
-    FrameLayout box = glassBg(dp(26));
+    LinearLayout card = glassBg(dp(26));
+    card.setOrientation(LinearLayout.VERTICAL);
+
+    FrameLayout box = new FrameLayout(this);
     mBg = new ImageView(this);
     mBg.setScaleType(ImageView.ScaleType.CENTER_CROP);
     mBg.setAlpha(0.18f);
@@ -1887,7 +1880,7 @@ public class Home extends Activity {
     mTitle.setSingleLine(true);
     mTitle.setEllipsize(TextUtils.TruncateAt.END);
     mTitle.setGravity(Gravity.CENTER);
-    mTitle.setText(R.string.nothing_playing);
+    mTitle.setText(NOTHING_PLAYING_STR);
     LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
     tl.topMargin = dp(12);
     col.addView(mTitle, tl);
@@ -1939,7 +1932,8 @@ public class Home extends Activity {
     col.addView(ctrls, clp);
 
     box.addView(col, new FrameLayout.LayoutParams(-1, -1));
-    return box;
+    card.addView(box, new LinearLayout.LayoutParams(-1, -1));
+    return card;
   }
 
   void startMedia() {
@@ -2011,7 +2005,7 @@ public class Home extends Activity {
     String title = md != null ? md.getString(MediaMetadata.METADATA_KEY_TITLE) : null;
     String artist = md != null ? md.getString(MediaMetadata.METADATA_KEY_ARTIST) : null;
     if (TextUtils.isEmpty(artist) && md != null) artist = md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
-    setIfChanged(mTitle, !TextUtils.isEmpty(title) ? title : getString(R.string.nothing_playing));
+    setIfChanged(mTitle, !TextUtils.isEmpty(title) ? title : NOTHING_PLAYING_STR);
     setIfChanged(mArtist, !TextUtils.isEmpty(artist) ? artist : "");
     String pkg = c.getPackageName();
     if (!TextUtils.isEmpty(pkg) && mApp != null) {
@@ -2047,7 +2041,7 @@ public class Home extends Activity {
   }
 
   void clearMediaUi() {
-    if (mTitle != null) setIfChanged(mTitle, getString(R.string.nothing_playing));
+    if (mTitle != null) setIfChanged(mTitle, NOTHING_PLAYING_STR);
     if (mArtist != null) setIfChanged(mArtist, "");
     if (mArt != null) mArt.setImageBitmap(null);
     if (mBg != null) mBg.setImageBitmap(null);
