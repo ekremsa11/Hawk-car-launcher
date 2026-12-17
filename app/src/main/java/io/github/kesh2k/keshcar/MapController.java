@@ -1,6 +1,9 @@
 package io.github.kesh2k.keshcar;
 
 import android.app.AlertDialog;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -14,6 +17,7 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.osmdroid.util.GeoPoint;
+import org.osmdroid.views.overlay.Marker;
 
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -63,6 +67,36 @@ public class MapController {
     return home.allVisibleRouteServers();
   }
 
+  public void refreshHomeMarkerOnMap() {
+    if (home.map == null) return;
+    GeoPoint hp = home.getSavedHomePoint();
+    if (hp == null) {
+      if (home.homeMapMarker != null) {
+        home.map.getOverlays().remove(home.homeMapMarker);
+        home.homeMapMarker = null;
+        home.map.invalidate();
+      }
+      return;
+    }
+
+    if (home.homeMapMarker == null) {
+      home.homeMapMarker = new Marker(home.map);
+      home.homeMapMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
+      int sz = home.dp(40);
+      Bitmap bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888);
+      Canvas cv = new Canvas(bmp);
+      Home.HomeHouse badge = new Home.HomeHouse(true);
+      badge.setBounds(0, 0, sz, sz);
+      badge.draw(cv);
+      home.homeMapMarker.setIcon(new BitmapDrawable(home.getResources(), bmp));
+      home.map.getOverlays().add(home.homeMapMarker);
+    }
+
+    home.homeMapMarker.setPosition(hp);
+    home.homeMapMarker.setTitle(home.getSavedHomeLabel());
+    home.map.invalidate();
+  }
+
   public void attachSuggestions(final EditText input,
                                 final TextView hintTv,
                                 final LinearLayout listBox,
@@ -70,6 +104,7 @@ public class MapController {
     if (input == null || listBox == null) return;
 
     final List<Suggestion> defaults = new ArrayList<>();
+    defaults.add(new Suggestion("Eskişehir Anadolu Hastanesi", "Akarbaşı, Odunpazarı, Eskişehir", 39.7672086, 30.5138683));
     defaults.add(new Suggestion("Eskişehir", "Eskişehir Merkez", 39.7767, 30.5206));
     defaults.add(new Suggestion("Eskişehir Otogar", "Otogar, Eskişehir", 39.7915, 30.4895));
     defaults.add(new Suggestion("Eskişehir Osmangazi Üniversitesi", "Meşelik, Eskişehir", 39.7524, 30.4856));
@@ -95,11 +130,12 @@ public class MapController {
           return;
         }
 
-        String lower = q.toLowerCase(new Locale("tr", "TR"));
+        Locale tr = new Locale("tr", "TR");
+        String lower = q.toLowerCase(tr);
         List<Suggestion> localMatches = new ArrayList<>();
         for (Suggestion item : defaults) {
-          if (item.title.toLowerCase(new Locale("tr", "TR")).contains(lower)
-              || item.subtitle.toLowerCase(new Locale("tr", "TR")).contains(lower)) {
+          if (item.title.toLowerCase(tr).contains(lower)
+              || item.subtitle.toLowerCase(tr).contains(lower)) {
             localMatches.add(item);
           }
         }
