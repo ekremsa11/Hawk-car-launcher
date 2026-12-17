@@ -52,7 +52,9 @@ public class MapController {
   }
 
   public View buildMapView() {
-    return home.buildMap();
+    View v = home.buildMap();
+    refreshHomeMarkerOnMap();
+    return v;
   }
 
   public void closeAreaPicker() {
@@ -82,18 +84,19 @@ public class MapController {
     if (home.homeMapMarker == null) {
       home.homeMapMarker = new Marker(home.map);
       home.homeMapMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
-      int sz = home.dp(40);
+      int sz = home.dp(42);
       Bitmap bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888);
       Canvas cv = new Canvas(bmp);
       Home.HomeHouse badge = new Home.HomeHouse(true);
       badge.setBounds(0, 0, sz, sz);
       badge.draw(cv);
       home.homeMapMarker.setIcon(new BitmapDrawable(home.getResources(), bmp));
-      home.map.getOverlays().add(home.homeMapMarker);
     }
 
+    home.map.getOverlays().remove(home.homeMapMarker);
     home.homeMapMarker.setPosition(hp);
     home.homeMapMarker.setTitle(home.getSavedHomeLabel());
+    home.map.getOverlays().add(home.homeMapMarker);
     home.map.invalidate();
   }
 
