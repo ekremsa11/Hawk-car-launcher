@@ -138,7 +138,6 @@ public class Home extends Activity {
   MapView map;
   Me me;
   View roadView;
-  MapSearchHelper mapSearchHelper;
   Pager pager;
   View carPage;
   View[] dots;
@@ -243,7 +242,6 @@ public class Home extends Activity {
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
-    try { mapSearchHelper = new MapSearchHelper(this); } catch (Exception ignored) {}
     try {
       IConfigurationProvider c = Configuration.getInstance();
       c.setUserAgentValue(USER_AGENT);
@@ -314,9 +312,6 @@ public class Home extends Activity {
       try { map.onPause(); } catch (Exception ignored) {}
     }
     if (carController.tripLoaded) carController.saveTrip();
-    if (mapSearchHelper != null) {
-      try { mapSearchHelper.releaseNavAudioDucking(); } catch (Exception ignored) {}
-    }
   }
 
   @Override protected void onStop() {
@@ -339,9 +334,6 @@ public class Home extends Activity {
     if (navTts != null) {
       try { navTts.stop(); navTts.shutdown(); } catch (Exception ignored) {}
       navTts = null;
-    }
-    if (mapSearchHelper != null) {
-      try { mapSearchHelper.releaseAll(); } catch (Exception ignored) {}
     }
   }
 
