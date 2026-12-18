@@ -639,16 +639,12 @@ public class Home extends Activity {
     head.setGravity(Gravity.TOP);
     LinearLayout names = new LinearLayout(this);
     names.setOrientation(LinearLayout.VERTICAL);
-    TextView brand = text(13, MUTED, "sans-serif-medium");
-    brand.setLetterSpacing(0.3f);
-    brand.setText(R.string.car_label);
-    names.addView(brand);
-    carName = text(34, TXT, "sans-serif-black");
+    carName = text(22, TXT, "sans-serif-black");
     carName.setIncludeFontPadding(false);
     carName.setSingleLine(true);
     carName.setEllipsize(TextUtils.TruncateAt.END);
     names.addView(carName);
-    carDetails = text(15, MUTED, "sans-serif");
+    carDetails = text(12, MUTED, "sans-serif");
     carDetails.setSingleLine(true);
     carDetails.setEllipsize(TextUtils.TruncateAt.END);
     names.addView(carDetails);
@@ -4284,7 +4280,7 @@ public class Home extends Activity {
                 : new int[]{0xFF1F3650, 0xFFC27965, 0xFFF3BE86},
             new float[]{0f, 0.62f, 1f}, android.graphics.Shader.TileMode.CLAMP);
       }
-      cachedSunHalo = new android.graphics.RadialGradient(w * 0.16f, topY - dp(38f), dp(138f),
+      cachedSunHalo = new android.graphics.RadialGradient(w - dp(62f), Math.max(dp(36f), topY - dp(44f)), dp(110f),
           headlightGlow
               ? new int[]{0x55CBD5E1, 0x2238BDF8, 0x00000000}
               : new int[]{0xE6FFE08A, 0x77F9A85B, 0x00F9A85B},
@@ -4338,27 +4334,6 @@ public class Home extends Activity {
           cv.drawCircle(sx, sy, sr, sunCorePaint);
         }
         sunCorePaint.setAlpha(255);
-      }
-
-      // Sun (day) or Crescent Moon (night), positioned above the mountain ridge
-      float celX = w * 0.16f;
-      float celY = topY - dp(38f);
-      sunPaint.setShader(cachedSunHalo);
-      cv.drawCircle(celX, celY, dp(138f), sunPaint);
-      sunPaint.setShader(null);
-      if (headlightGlow) {
-        sunCorePaint.setColor(0x40BAE6FD);
-        cv.drawCircle(celX, celY, dp(26f), sunCorePaint);
-        sunCorePaint.setColor(0xFFF1F5F9);
-        cv.drawCircle(celX, celY, dp(15f), sunCorePaint);
-        // Crescent shadow cutout
-        sunCorePaint.setColor(0xFF0E1828);
-        cv.drawCircle(celX + dp(6f), celY - dp(3f), dp(13f), sunCorePaint);
-      } else {
-        sunCorePaint.setColor(0x66FFE8A3);
-        cv.drawCircle(celX, celY, dp(30f), sunCorePaint);
-        sunCorePaint.setColor(0xFFFFE59E);
-        cv.drawCircle(celX, celY, dp(18f), sunCorePaint);
       }
 
       mountainFarPaint.setStyle(Paint.Style.FILL);
@@ -4486,15 +4461,36 @@ public class Home extends Activity {
         }
       }
 
+      // Sun (day) or Crescent Moon (night) on the right side, above/in front of mountains
+      float celX = w - dp(62f);
+      float celY = Math.max(dp(36f), topY - dp(44f));
+      sunPaint.setShader(cachedSunHalo);
+      cv.drawCircle(celX, celY, dp(110f), sunPaint);
+      sunPaint.setShader(null);
+      if (headlightGlow) {
+        sunCorePaint.setColor(0x40BAE6FD);
+        cv.drawCircle(celX, celY, dp(24f), sunCorePaint);
+        sunCorePaint.setColor(0xFFF1F5F9);
+        cv.drawCircle(celX, celY, dp(14f), sunCorePaint);
+        // Crescent shadow cutout
+        sunCorePaint.setColor(0xFF0E1828);
+        cv.drawCircle(celX + dp(6f), celY - dp(3f), dp(12f), sunCorePaint);
+      } else {
+        sunCorePaint.setColor(0x66FFE8A3);
+        cv.drawCircle(celX, celY, dp(28f), sunCorePaint);
+        sunCorePaint.setColor(0xFFFFE59E);
+        cv.drawCircle(celX, celY, dp(17f), sunCorePaint);
+      }
+
       float badgeW = dp(112f), badgeH = dp(42f);
-      float badgeLeft = w - badgeW - dp(16f);
+      float badgeLeft = cx - badgeW * 0.5f;
       float badgeTop = Math.max(dp(6f), topY - badgeH - dp(7f));
       cv.drawRoundRect(badgeLeft, badgeTop, badgeLeft + badgeW, badgeTop + badgeH, dp(12f), dp(12f), horizonBadgeBg);
       cv.drawRoundRect(badgeLeft, badgeTop, badgeLeft + badgeW, badgeTop + badgeH, dp(12f), dp(12f), horizonBadgeBorder);
 
       horizonSpeedPaint.getFontMetrics(speedFm);
       float textBaseline = badgeTop + badgeH * 0.5f - (speedFm.ascent + speedFm.descent) * 0.5f;
-      cv.drawText(horizonSpeedText(), badgeLeft + badgeW * 0.5f, textBaseline, horizonSpeedPaint);
+      cv.drawText(horizonSpeedText(), cx, textBaseline, horizonSpeedPaint);
 
       sideLine.setColor((weatherMode == FX_SNOW || frostyRoad) ? 0xF5F8FAFC : 0xE6E2E8F0);
       sideLine.setStrokeWidth(dp(2.5f));
