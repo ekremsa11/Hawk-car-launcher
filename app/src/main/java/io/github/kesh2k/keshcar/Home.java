@@ -561,8 +561,7 @@ public class Home extends Activity {
     if (carPage instanceof FrameLayout) {
       FrameLayout carFrame = (FrameLayout) carPage;
       if (roadView.getParent() != carFrame) {
-        int idx = Math.min(2, carFrame.getChildCount());
-        carFrame.addView(roadView, idx, new FrameLayout.LayoutParams(-1, -1));
+        carFrame.addView(roadView, 0, new FrameLayout.LayoutParams(-1, -1));
       }
       roadView.setVisibility(page == 1 ? View.VISIBLE : View.INVISIBLE);
       if (carImg != null) {
@@ -654,15 +653,17 @@ public class Home extends Activity {
     topActions.setOrientation(LinearLayout.HORIZONTAL);
     topActions.setGravity(Gravity.CENTER_VERTICAL);
 
-    TextView edit = chip(getString(R.string.car_edit));
-    edit.setOnClickListener(v -> editCar());
-    topActions.addView(edit);
-
-    TextView carSettingsBtn = chip("⚙ Ayarlar");
+    TextView carSettingsBtn = text(18, TXT, "sans-serif");
+    carSettingsBtn.setText("⚙");
+    carSettingsBtn.setGravity(Gravity.CENTER);
+    GradientDrawable sbg = new GradientDrawable();
+    sbg.setShape(GradientDrawable.OVAL);
+    sbg.setColor(0xCC142234);
+    sbg.setStroke(1, 0x3394A3B8);
+    carSettingsBtn.setBackground(sbg);
     carSettingsBtn.setOnClickListener(v -> openSettings(SETTINGS_CAR));
-    LinearLayout.LayoutParams csl = new LinearLayout.LayoutParams(-2, -2);
-    csl.leftMargin = dp(8);
-    topActions.addView(carSettingsBtn, csl);
+    press(carSettingsBtn);
+    topActions.addView(carSettingsBtn, new LinearLayout.LayoutParams(dp(42), dp(42)));
 
     head.addView(topActions);
     col.addView(head);
@@ -4038,44 +4039,36 @@ public class Home extends Activity {
 
     final Paint roadFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint roadSheen = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint horizonLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonBadgeBg = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonBadgeBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint horizonSpeedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint centerDash = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint curbTopFace = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint curbRiserFace = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint curbOuterWall = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint curbContactShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint sideLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint rainPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint snowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint fogPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint skyBadgeBg = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint skyBadgeBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint skyPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint sunPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint sunCorePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint tempPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint shoulderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint gravelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint warmRoadPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final Paint moonCraterPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint.FontMetrics speedFm = new Paint.FontMetrics();
 
     final Path roadPath = new Path();
-    final Path topFacePath = new Path();
-    final Path riserFacePath = new Path();
-    final Path outerWallPath = new Path();
-    final Path mountainFarPath = new Path(), mountainNearPath = new Path(), snowPeakPath = new Path();
-    final Path mountainMidPath = new Path(), mountainFrontPath = new Path();
+    final Path shoulderPath = new Path();
+    final Path mountainFarPath = new Path();
+    final Path mountainMidPath = new Path();
+    final Path mountainNearPath = new Path();
+    final Path mountainFrontPath = new Path();
+
     final Paint mountainFarPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint mountainMidPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint mountainNearPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint mountainFrontPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint snowPeakPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Paint skyAccentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final java.util.Random rng = new java.util.Random(42L);
 
+    final java.util.Random rng = new java.util.Random(42L);
     final float[] rx = new float[PARTICLE_COUNT];
     final float[] ry = new float[PARTICLE_COUNT];
     final float[] rspeed = new float[PARTICLE_COUNT];
@@ -4086,7 +4079,8 @@ public class Home extends Activity {
     float cachedW = -1f, cachedH = -1f;
     int cachedShaderWeather = -99;
     boolean cachedShaderNight = false;
-    android.graphics.LinearGradient cachedAsphalt, cachedSheen, cachedFog, cachedNightGlow, cachedSky, cachedWarmRoad, cachedShoulder;
+    android.graphics.LinearGradient cachedAsphalt, cachedSheen, cachedFog,
+        cachedNightGlow, cachedSky, cachedWarmRoad, cachedShoulder;
     android.graphics.RadialGradient cachedSunHalo;
     int weatherMode = FX_NONE;
     boolean headlightGlow = false;
@@ -4101,23 +4095,12 @@ public class Home extends Activity {
       roadFill.setStyle(Paint.Style.FILL);
       roadSheen.setStyle(Paint.Style.FILL);
 
-      horizonLine.setStyle(Paint.Style.STROKE);
-      horizonLine.setStrokeCap(Paint.Cap.ROUND);
-      horizonLine.setColor(0xA694A3B8);
-
       horizonBadgeBg.setStyle(Paint.Style.FILL);
       horizonBadgeBg.setColor(0xF50B1120);
 
       horizonBadgeBorder.setStyle(Paint.Style.STROKE);
       horizonBadgeBorder.setColor(0xE638BDF8);
       horizonBadgeBorder.setStrokeWidth(dp(1.8f));
-
-      skyBadgeBg.setStyle(Paint.Style.FILL);
-      skyBadgeBg.setColor(0xE60B1120);
-
-      skyBadgeBorder.setStyle(Paint.Style.STROKE);
-      skyBadgeBorder.setColor(0x9938BDF8);
-      skyBadgeBorder.setStrokeWidth(dp(1.4f));
 
       horizonSpeedPaint.setColor(0xFFF8FAFC);
       horizonSpeedPaint.setTextSize(dp(24f));
@@ -4126,11 +4109,6 @@ public class Home extends Activity {
 
       centerDash.setStyle(Paint.Style.STROKE);
       centerDash.setStrokeCap(Paint.Cap.ROUND);
-
-      curbTopFace.setStyle(Paint.Style.FILL);
-      curbRiserFace.setStyle(Paint.Style.FILL);
-      curbOuterWall.setStyle(Paint.Style.FILL);
-      curbContactShadow.setStyle(Paint.Style.FILL);
 
       sideLine.setStyle(Paint.Style.STROKE);
       sideLine.setStrokeCap(Paint.Cap.ROUND);
@@ -4144,6 +4122,7 @@ public class Home extends Activity {
       snowPaint.setStyle(Paint.Style.FILL);
 
       fogPaint.setStyle(Paint.Style.FILL);
+      moonCraterPaint.setStyle(Paint.Style.FILL);
 
       for (int i = 0; i < PARTICLE_COUNT; i++) {
         rx[i] = rng.nextFloat();
@@ -4198,59 +4177,77 @@ public class Home extends Activity {
       cachedH = h;
       cachedShaderWeather = weatherMode;
       cachedShaderNight = headlightGlow;
-      int asphaltTop = headlightGlow ? 0xFF1B2939 : 0xFFB7C2C8;
-      int asphaltMid = headlightGlow ? 0xFF111C2B : 0xFF929FA6;
-      int asphaltBottom = headlightGlow ? 0xFF080F1A : 0xFF6D7A82;
+
+      cachedSky = new android.graphics.LinearGradient(0f, 0f, 0f, topY + dp(120f),
+          headlightGlow
+              ? new int[]{0xFF0D1726, 0xFF172A42, 0xFF243B55}
+              : new int[]{0xFF1D3044, 0xFF6C7480, 0xFFD9965E, 0xFFF5C786},
+          headlightGlow
+              ? new float[]{0f, 0.55f, 1f}
+              : new float[]{0f, 0.50f, 0.82f, 1f},
+          android.graphics.Shader.TileMode.CLAMP);
+
+      cachedSunHalo = new android.graphics.RadialGradient(w * 0.40f, topY + dp(2f), dp(140f),
+          headlightGlow
+              ? new int[]{0x00BFE4FF, 0x00000000}
+              : new int[]{0xCCFFE4A0, 0x77F7A85E, 0x22F7A85E, 0x00F7A85E},
+          headlightGlow
+              ? null
+              : new float[]{0f, 0.28f, 0.68f, 1f},
+          android.graphics.Shader.TileMode.CLAMP);
+
+      int asphaltTop = headlightGlow ? 0xFF1B2939 : 0xFF768694;
+      int asphaltMid = headlightGlow ? 0xFF111C2B : 0xFF5E6E7C;
+      int asphaltBottom = headlightGlow ? 0xFF080F1A : 0xFF3E4C59;
       if (weatherMode == FX_RAIN) {
-        asphaltTop = headlightGlow ? 0xFF172638 : 0xFF91AAB5;
-        asphaltMid = headlightGlow ? 0xFF101B2A : 0xFF718C98;
-        asphaltBottom = headlightGlow ? 0xFF080F19 : 0xFF526B77;
+        asphaltTop = headlightGlow ? 0xFF172638 : 0xFF6B8492;
+        asphaltMid = headlightGlow ? 0xFF101B2A : 0xFF516B78;
+        asphaltBottom = headlightGlow ? 0xFF080F19 : 0xFF3A4F5C;
       } else if (weatherMode == FX_SNOW) {
-        asphaltTop = headlightGlow ? 0xFF263747 : 0xFFD0DADF;
-        asphaltMid = headlightGlow ? 0xFF172535 : 0xFFABB8C0;
-        asphaltBottom = headlightGlow ? 0xFF0A1420 : 0xFF8998A1;
+        asphaltTop = headlightGlow ? 0xFF2A3C4E : 0xFFC7D3DA;
+        asphaltMid = headlightGlow ? 0xFF192837 : 0xFFA9B7C0;
+        asphaltBottom = headlightGlow ? 0xFF0A1420 : 0xFF8B9AA4;
       } else if (weatherMode == FX_FOG) {
-        asphaltTop = headlightGlow ? 0xFF263747 : 0xFFB8C2C8;
-        asphaltMid = headlightGlow ? 0xFF172535 : 0xFF9EABB2;
-        asphaltBottom = headlightGlow ? 0xFF0A1420 : 0xFF7E8C94;
+        asphaltTop = headlightGlow ? 0xFF263747 : 0xFFB0BCC4;
+        asphaltMid = headlightGlow ? 0xFF172535 : 0xFF9BA8B0;
+        asphaltBottom = headlightGlow ? 0xFF0A1420 : 0xFF7F8C94;
       }
       cachedAsphalt = new android.graphics.LinearGradient(
           cx, topY, cx, botY,
           new int[]{asphaltTop, asphaltMid, asphaltBottom},
-          new float[]{0f, 0.54f, 1f},
+          new float[]{0f, 0.48f, 1f},
           android.graphics.Shader.TileMode.CLAMP);
+
       cachedSheen = new android.graphics.LinearGradient(
           cx - w * 0.22f, topY, cx + w * 0.22f, botY,
           new int[]{0x0038BDF8, 0x267DD3FC, 0x0038BDF8},
           new float[]{0f, 0.5f, 1f},
           android.graphics.Shader.TileMode.CLAMP);
+
       cachedFog = new android.graphics.LinearGradient(
           0f, 0f, 0f, h,
-          new int[]{0x73CBD5E1, 0x4D94A3B8, 0x80E2E8F0},
+          new int[]{0x80CBD5E1, 0x5994A3B8, 0x8CE2E8F0},
           new float[]{0f, 0.5f, 1f},
           android.graphics.Shader.TileMode.CLAMP);
+
       cachedNightGlow = new android.graphics.LinearGradient(
           0f, 0f, 0f, h,
-          new int[]{0x1238BDF8, 0x00000000, 0x1838BDF8},
+          new int[]{0x1638BDF8, 0x00000000, 0x1838BDF8},
           new float[]{0f, 0.55f, 1f},
           android.graphics.Shader.TileMode.CLAMP);
-      cachedSky = new android.graphics.LinearGradient(0f, 0f, 0f, Math.max(topY + dp(100f), dp(160f)),
-          headlightGlow
-              ? new int[]{0xFF101A2B, 0xFF26364B, 0xFF17263A}
-              : new int[]{0xFF24384E, 0xFFB87869, 0xFFE9B98A},
-          new float[]{0f, 0.68f, 1f}, android.graphics.Shader.TileMode.CLAMP);
-      cachedSunHalo = new android.graphics.RadialGradient(w * 0.385f, topY + dp(1f), dp(105f),
-          headlightGlow
-              ? new int[]{0x00FDE68A, 0x00000000}
-              : new int[]{0xA8FFD27A, 0x45F7A85E, 0x00F7A85E},
-          null, android.graphics.Shader.TileMode.CLAMP);
+
       cachedWarmRoad = new android.graphics.LinearGradient(cx, topY, cx, botY,
-          new int[]{headlightGlow ? 0x00F6B96B : 0x44F8C58A, 0x18F4B978, 0x00F4B978},
-          new float[]{0f, 0.45f, 1f}, android.graphics.Shader.TileMode.CLAMP);
+          new int[]{headlightGlow ? 0x00F6B96B : 0x66FFD08A,
+                    headlightGlow ? 0x00F4B978 : 0x22F4B978,
+                    0x00F4B978},
+          new float[]{0f, 0.42f, 1f},
+          android.graphics.Shader.TileMode.CLAMP);
+
       cachedShoulder = new android.graphics.LinearGradient(0f, topY, 0f, botY,
           headlightGlow ? new int[]{0xFF26313D, 0xFF1C2936, 0xFF121D29}
-                        : new int[]{0xFF6D6D68, 0xFF4D514F, 0xFF303B3D},
-          null, android.graphics.Shader.TileMode.CLAMP);
+                        : new int[]{0xFF444A48, 0xFF333B3B, 0xFF222B2D},
+          new float[]{0f, 0.55f, 1f},
+          android.graphics.Shader.TileMode.CLAMP);
     }
 
     @Override protected void onDraw(Canvas cv) {
@@ -4262,7 +4259,7 @@ public class Home extends Activity {
       float topY = h * 0.225f;
       float roadTopY = topY + dp(4f);
       float botY = h * 0.90f;
-      float topHalf = w * 0.085f;
+      float topHalf = w * 0.070f;
       float botHalf = w * 0.43f;
       ensureShaders(w, h, cx, topY, botY);
 
@@ -4274,48 +4271,58 @@ public class Home extends Activity {
       boolean drivingFast = effSpeed > 0.05f;
       boolean weatherAnim = weatherMode == FX_RAIN || weatherMode == FX_SNOW;
 
-      mountainFarPaint.setStyle(Paint.Style.FILL);
-      mountainNearPaint.setStyle(Paint.Style.FILL);
-      if (weatherMode == FX_FOG) {
-        mountainFarPaint.setColor(headlightGlow ? 0xFF344354 : 0xFF9AA9B7);
-        mountainNearPaint.setColor(headlightGlow ? 0xFF26384A : 0xFF718394);
-      } else if (weatherMode == FX_RAIN) {
-        mountainFarPaint.setColor(headlightGlow ? 0xFF172638 : 0xFF536879);
-        mountainNearPaint.setColor(headlightGlow ? 0xFF101B29 : 0xFF344B5C);
-      } else if (weatherMode == FX_SNOW) {
-        mountainFarPaint.setColor(headlightGlow ? 0xFF293C50 : 0xFF8196A8);
-        mountainNearPaint.setColor(headlightGlow ? 0xFF1B2B3D : 0xFF5C7184);
-      } else {
-        mountainFarPaint.setColor(headlightGlow ? 0xFF18283B : 0xFF60758A);
-        mountainNearPaint.setColor(headlightGlow ? 0xFF101D2D : 0xFF405A70);
-      }
-      snowPeakPaint.setStyle(Paint.Style.FILL);
-      snowPeakPaint.setColor(headlightGlow ? 0xFF9EADBD : 0xFFE7F0F7);
-
-      // Full sky gradient; the car PNG remains on its own ImageView layer.
+      // 1) SKY
       skyPaint.setShader(cachedSky);
       cv.drawRect(0f, 0f, w, h, skyPaint);
 
-      mountainFarPaint.setColor(headlightGlow ? 0xFF26384B : (weatherMode == FX_FOG ? 0xFFB1BCC5 : 0xFF8297A8));
-      mountainMidPaint.setColor(headlightGlow ? 0xFF203247 : 0xFF536F86);
-      mountainNearPaint.setColor(headlightGlow ? 0xFF182A3E : 0xFF354F65);
-      mountainFrontPaint.setColor(headlightGlow ? 0xFF111F31 : 0xFF263D50);
+      // 2) SUN OR MOON (no temperature label)
+      float sunX = w * 0.40f, sunY = topY + dp(2f);
+      if (!headlightGlow) {
+        sunPaint.setShader(cachedSunHalo);
+        cv.drawCircle(sunX, sunY, dp(140f), sunPaint);
+        sunPaint.setShader(null);
 
-      // Sunset halo and sun sit behind the ridge; at night a cool moon replaces them.
-      sunPaint.setShader(cachedSunHalo);
-      cv.drawCircle(w*0.385f, topY+dp(1f), dp(105f), sunPaint);
-      sunPaint.setShader(null);
-      if (headlightGlow) {
-        sunCorePaint.setColor(0xFFD7E6F2);
-        cv.drawCircle(w*0.385f, topY-dp(2f), dp(8f), sunCorePaint);
+        sunCorePaint.setColor(0xFFFFE7A6);
+        cv.drawCircle(sunX, sunY, dp(20f), sunCorePaint);
+        sunCorePaint.setColor(0xCCFFF3C4);
+        cv.drawCircle(sunX, sunY, dp(13f), sunCorePaint);
+        sunCorePaint.setColor(0xFFFFFFFF);
+        cv.drawCircle(sunX, sunY, dp(8f), sunCorePaint);
       } else {
-        sunCorePaint.setColor(0xFFFFE29A);
-        cv.drawCircle(w*0.385f, topY-dp(2f), dp(13f), sunCorePaint);
-        sunCorePaint.setColor(0x66FFF1B8);
-        cv.drawCircle(w*0.385f, topY-dp(2f), dp(19f), sunCorePaint);
+        sunCorePaint.setColor(0x22CFE8FF);
+        cv.drawCircle(sunX, sunY, dp(24f), sunCorePaint);
+        sunCorePaint.setColor(0xFFE6F0FA);
+        cv.drawCircle(sunX, sunY, dp(14f), sunCorePaint);
+        moonCraterPaint.setColor(0x3394A9BF);
+        cv.drawCircle(sunX - dp(4f), sunY - dp(3f), dp(3.2f), moonCraterPaint);
+        cv.drawCircle(sunX + dp(4f), sunY + dp(2f), dp(2.2f), moonCraterPaint);
+        cv.drawCircle(sunX - dp(1f), sunY + dp(5f), dp(1.8f), moonCraterPaint);
       }
 
-      // Far range: soft, long ridges with organic curves rather than polygon peaks.
+      // 3) MOUNTAIN COLORS
+      if (weatherMode == FX_FOG) {
+        mountainFarPaint.setColor(headlightGlow ? 0xFF344354 : 0xFF9AA9B7);
+        mountainMidPaint.setColor(headlightGlow ? 0xFF2C3C4E : 0xFF7E8E9E);
+        mountainNearPaint.setColor(headlightGlow ? 0xFF26384A : 0xFF5C6E80);
+        mountainFrontPaint.setColor(headlightGlow ? 0xFF1E2E3E : 0xFF405364);
+      } else if (weatherMode == FX_RAIN) {
+        mountainFarPaint.setColor(headlightGlow ? 0xFF172638 : 0xFF536879);
+        mountainMidPaint.setColor(headlightGlow ? 0xFF142132 : 0xFF425769);
+        mountainNearPaint.setColor(headlightGlow ? 0xFF101B29 : 0xFF2F4557);
+        mountainFrontPaint.setColor(headlightGlow ? 0xFF0C1520 : 0xFF213546);
+      } else if (weatherMode == FX_SNOW) {
+        mountainFarPaint.setColor(headlightGlow ? 0xFF2D4054 : 0xFF9EB1C2);
+        mountainMidPaint.setColor(headlightGlow ? 0xFF24374B : 0xFF8499AD);
+        mountainNearPaint.setColor(headlightGlow ? 0xFF1C2C3E : 0xFF6A7F93);
+        mountainFrontPaint.setColor(headlightGlow ? 0xFF142130 : 0xFF4E6276);
+      } else {
+        mountainFarPaint.setColor(headlightGlow ? 0xFF1A2A3D : 0xFF485E73);
+        mountainMidPaint.setColor(headlightGlow ? 0xFF16253A : 0xFF374E63);
+        mountainNearPaint.setColor(headlightGlow ? 0xFF122032 : 0xFF263D50);
+        mountainFrontPaint.setColor(headlightGlow ? 0xFF0D1826 : 0xFF1A2E40);
+      }
+
+      // 4) FAR MOUNTAIN RIDGE
       mountainFarPath.reset();
       mountainFarPath.moveTo(0f, topY + dp(10f));
       mountainFarPath.cubicTo(w*.10f, topY-dp(22f), w*.14f, topY-dp(58f), w*.25f, topY-dp(49f));
@@ -4327,7 +4334,7 @@ public class Home extends Activity {
       mountainFarPath.close();
       cv.drawPath(mountainFarPath, mountainFarPaint);
 
-      // Second range, offset and slightly darker to create depth.
+      // 5) MID MOUNTAIN RIDGE
       mountainMidPath.reset();
       mountainMidPath.moveTo(0f, topY+dp(18f));
       mountainMidPath.cubicTo(w*.09f, topY-dp(2f), w*.16f, topY-dp(35f), w*.27f, topY-dp(20f));
@@ -4339,7 +4346,7 @@ public class Home extends Activity {
       mountainMidPath.close();
       cv.drawPath(mountainMidPath, mountainMidPaint);
 
-      // Near slopes frame the road and descend toward the vanishing point.
+      // 6) NEAR VALLEY SLOPES (LEFT AND RIGHT)
       mountainNearPath.reset();
       mountainNearPath.moveTo(0f, topY+dp(12f));
       mountainNearPath.cubicTo(w*.10f, topY+dp(4f), w*.19f, topY+dp(18f), cx-topHalf-w*0.07f, roadTopY+dp(10f));
@@ -4356,12 +4363,7 @@ public class Home extends Activity {
       mountainFrontPath.close();
       cv.drawPath(mountainFrontPath, mountainFrontPaint);
 
-      tempPaint.setColor(headlightGlow ? 0xFFDCE7F2 : 0xFFF8E8D2);
-      tempPaint.setTextSize(dp(15f));
-      tempPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-      tempPaint.setTextAlign(Paint.Align.LEFT);
-      cv.drawText("22°C", w*0.385f + dp(27f), topY + dp(4f), tempPaint);
-
+      // 7) ASPHALT ROAD
       roadPath.reset();
       roadPath.moveTo(cx - topHalf, roadTopY);
       roadPath.lineTo(cx + topHalf, roadTopY);
@@ -4371,6 +4373,7 @@ public class Home extends Activity {
 
       roadFill.setShader(cachedAsphalt);
       cv.drawPath(roadPath, roadFill);
+
       warmRoadPaint.setShader(cachedWarmRoad);
       cv.drawPath(roadPath, warmRoadPaint);
       warmRoadPaint.setShader(null);
@@ -4381,50 +4384,42 @@ public class Home extends Activity {
       }
 
       float span = botY - roadTopY;
-      // Natural gravel shoulders outside the road edges; no raised guardrail/barrier geometry.
+
+      // 8) DIRT / GRAVEL SHOULDERS
       shoulderPaint.setShader(cachedShoulder);
       for (int side = -1; side <= 1; side += 2) {
-        topFacePath.reset();
-        topFacePath.moveTo(cx + side * topHalf, roadTopY);
-        topFacePath.lineTo(cx + side * (topHalf + w*0.11f), roadTopY);
-        topFacePath.lineTo(cx + side * (botHalf + w*0.19f), botY);
-        topFacePath.lineTo(cx + side * botHalf, botY);
-        topFacePath.close();
-        cv.drawPath(topFacePath, shoulderPaint);
+        shoulderPath.reset();
+        shoulderPath.moveTo(cx + side * topHalf, roadTopY);
+        shoulderPath.lineTo(cx + side * (topHalf + w*0.12f), roadTopY);
+        shoulderPath.lineTo(cx + side * (botHalf + w*0.20f), botY);
+        shoulderPath.lineTo(cx + side * botHalf, botY);
+        shoulderPath.close();
+        cv.drawPath(shoulderPath, shoulderPaint);
       }
       shoulderPaint.setShader(null);
 
-      // Fine gravel flecks scale with perspective so the shoulders read as terrain, not flat strips.
       gravelPaint.setStyle(Paint.Style.FILL);
-      for (int i = 0; i < 46; i++) {
+      for (int i = 0; i < 54; i++) {
         float t = (i * 0.173f) % 1f;
         float q = roadPerspective(t);
         float y = roadTopY + span*q;
         float roadHalf = topHalf + (botHalf-topHalf)*q;
         for (int side = -1; side <= 1; side += 2) {
-          float outer = topHalf + w*0.105f + ((botHalf + w*0.18f) - (topHalf + w*0.105f))*q;
-          float x = cx + side * (roadHalf + (outer-roadHalf)*(0.24f + ((i*37)%61)/100f));
-          gravelPaint.setColor((i%3==0) ? 0x557D8587 : (i%3==1 ? 0x557C7164 : 0x557F8B8E));
-          float radius = dp(0.45f + 1.25f*q);
+          float outer = topHalf + w*0.115f + ((botHalf + w*0.19f) - (topHalf + w*0.115f))*q;
+          float x = cx + side * (roadHalf + (outer-roadHalf)*(0.22f + ((i*37)%61)/100f));
+          gravelPaint.setColor((i%3==0) ? 0x667D8587 : (i%3==1 ? 0x667C7164 : 0x667F8B8E));
+          float radius = dp(0.45f + 1.35f*q);
           cv.drawCircle(x, y + (float)Math.sin(i*2.17f)*dp(2f+5f*q), radius, gravelPaint);
         }
       }
 
-      float badgeW = dp(112f), badgeH = dp(42f);
-      float badgeLeft = cx - badgeW * 0.5f;
-      float badgeTop = Math.max(dp(6f), topY - badgeH - dp(7f));
-      cv.drawRoundRect(badgeLeft, badgeTop, badgeLeft + badgeW, badgeTop + badgeH, dp(12f), dp(12f), horizonBadgeBg);
-      cv.drawRoundRect(badgeLeft, badgeTop, badgeLeft + badgeW, badgeTop + badgeH, dp(12f), dp(12f), horizonBadgeBorder);
-
-      horizonSpeedPaint.getFontMetrics(speedFm);
-      float textBaseline = badgeTop + badgeH * 0.5f - (speedFm.ascent + speedFm.descent) * 0.5f;
-      cv.drawText(horizonSpeedText(), cx, textBaseline, horizonSpeedPaint);
-
-      sideLine.setStrokeWidth(dp(2.4f));
+      // 9) ROAD EDGE LINES
+      sideLine.setStrokeWidth(dp(2.6f));
       cv.drawLine(cx - topHalf, roadTopY, cx - botHalf, botY, sideLine);
       cv.drawLine(cx + topHalf, roadTopY, cx + botHalf, botY, sideLine);
 
-      centerDash.setColor(0xF0FFFFFF);
+      // 10) PERSPECTIVE CENTER DASHES
+      centerDash.setColor(0xF5FFFFFF);
       int dashCount = 6;
       for (int i = 0; i < dashCount; i++) {
         float t0 = (i + phase) / dashCount;
@@ -4439,16 +4434,26 @@ public class Home extends Activity {
         cv.drawLine(cx, y0, cx, y1, centerDash);
       }
 
+      // 11) SPEED BADGE
+      float badgeW = dp(112f), badgeH = dp(42f);
+      float badgeLeft = cx - badgeW * 0.5f;
+      float badgeTop = Math.max(dp(6f), topY - badgeH - dp(7f));
+      cv.drawRoundRect(badgeLeft, badgeTop, badgeLeft + badgeW, badgeTop + badgeH, dp(12f), dp(12f), horizonBadgeBg);
+      cv.drawRoundRect(badgeLeft, badgeTop, badgeLeft + badgeW, badgeTop + badgeH, dp(12f), dp(12f), horizonBadgeBorder);
+
+      horizonSpeedPaint.getFontMetrics(speedFm);
+      float textBaseline = badgeTop + badgeH * 0.5f - (speedFm.ascent + speedFm.descent) * 0.5f;
+      cv.drawText(horizonSpeedText(), cx, textBaseline, horizonSpeedPaint);
+
+      // 12) FOG / NIGHT / RAIN-SNOW EFFECTS
       if (weatherMode == FX_FOG) {
         fogPaint.setShader(cachedFog);
         cv.drawRect(0f, 0f, w, h, fogPaint);
       }
-
       if (headlightGlow) {
         fogPaint.setShader(cachedNightGlow);
         cv.drawRect(0f, 0f, w, h, fogPaint);
       }
-
       if (weatherAnim) {
         for (int i = 0; i < PARTICLE_COUNT; i++) {
           float px = rx[i] * w;
@@ -4482,65 +4487,6 @@ public class Home extends Activity {
       }
     }
   }
-
-  boolean simMotionActive = false;
-  float simSpeedMps = 0f;
-  boolean testWeatherOverride = false;
-  double simLat = 39.9208, simLon = 32.8541;
-  float simHeadingDeg = 42f;
-  boolean simRouteWalkActive = false;
-  int simRoutePointIdx = 0;
-
-  final Runnable simGpsTicker = new Runnable() {
-    @Override public void run() {
-      if (!simMotionActive) return;
-      Location fake = new Location("sim");
-      if (simRouteWalkActive && !navRoutePoints.isEmpty()) {
-        if (simRoutePointIdx >= navRoutePoints.size()) simRoutePointIdx = navRoutePoints.size() - 1;
-        GeoPoint curPt = navRoutePoints.get(simRoutePointIdx);
-        simLat = curPt.getLatitude();
-        simLon = curPt.getLongitude();
-        if (simRoutePointIdx + 1 < navRoutePoints.size()) {
-          GeoPoint nxt = navRoutePoints.get(simRoutePointIdx + 1);
-          double dLon = Math.toRadians(nxt.getLongitude() - curPt.getLongitude());
-          double lat1 = Math.toRadians(curPt.getLatitude());
-          double lat2 = Math.toRadians(nxt.getLatitude());
-          double y = Math.sin(dLon) * Math.cos(lat2);
-          double x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
-          simHeadingDeg = (float) ((Math.toDegrees(Math.atan2(y, x)) + 360.0) % 360.0);
-          double stepMeters = Math.max(8.0, simSpeedMps * 0.45);
-          double segDist = curPt.distanceToAsDouble(nxt);
-          if (segDist <= stepMeters) {
-            simRoutePointIdx++;
-          } else {
-            double frac = stepMeters / segDist;
-            GeoPoint interp = new GeoPoint(
-                curPt.getLatitude() + (nxt.getLatitude() - curPt.getLatitude()) * frac,
-                curPt.getLongitude() + (nxt.getLongitude() - curPt.getLongitude()) * frac);
-            navRoutePoints.set(simRoutePointIdx, interp);
-            simLat = interp.getLatitude();
-            simLon = interp.getLongitude();
-          }
-        }
-      } else {
-        double meters = Math.max(0.0, simSpeedMps * 0.45);
-        double rad = Math.toRadians(simHeadingDeg);
-        double dLat = (meters * Math.cos(rad)) / 111320.0;
-        double dLon = (meters * Math.sin(rad)) / (111320.0 * Math.max(0.2, Math.cos(Math.toRadians(simLat))));
-        simLat += dLat;
-        simLon += dLon;
-        simHeadingDeg = (simHeadingDeg + 1.2f) % 360f;
-      }
-      fake.setLatitude(simLat);
-      fake.setLongitude(simLon);
-      fake.setSpeed(simSpeedMps);
-      fake.setBearing(simHeadingDeg);
-      fake.setAccuracy(4f);
-      fake.setTime(System.currentTimeMillis());
-      onLocation(fake);
-      if (simSpeedMps > 0.1f) ui.postDelayed(this, 450L);
-    }
-  };
 
   void setSimSpeedKmh(int kmh) {
     ui.removeCallbacks(simGpsTicker);
