@@ -96,6 +96,7 @@ import java.util.Set;
 public class Home extends Activity {
   static final int TXT = 0xFFF8FAFC, MUTED = 0xB8CBD5E1, ACCENT = 0xFF38BDF8, GLASS = 0xD90B1120, LINE = 0x3394A3B8;
   static final String USER_AGENT = "KeshCar/1.0 (+https://github.com/Kesh-2k/kesh-car-launcher)";
+  static final Locale TR_LOCALE = new Locale("tr", "TR");
 
   static final String[][][] DEFAULTS = {
       {{"com.waze", null}},
@@ -284,7 +285,7 @@ public class Home extends Activity {
     super.onStop();
     try { unregisterReceiver(tick); } catch (Exception ignored) {}
     try { unregisterReceiver(pkgs); } catch (Exception ignored) {}
-    try { unregisterReceiver(netBt); } catch (Exception ignored) {}
+    if (netBtRegistered) { try { unregisterReceiver(netBt); } catch (Exception ignored) {} netBtRegistered = false; }
     if (lm != null) {
       try { lm.removeUpdates(gps); } catch (Exception ignored) {}
       try { lm.unregisterGnssStatusCallback(gnss); } catch (Exception ignored) {}
@@ -297,6 +298,8 @@ public class Home extends Activity {
 
   @Override protected void onDestroy() {
     super.onDestroy();
+    if (netBtRegistered) { try { unregisterReceiver(netBt); } catch (Exception ignored) {} netBtRegistered = false; }
+    if (settingsDlg != null) { try { settingsDlg.dismiss(); } catch (Exception ignored) {} settingsDlg = null; }
     if (navTts != null) {
       try { navTts.stop(); navTts.shutdown(); } catch (Exception ignored) {}
       navTts = null;
@@ -304,6 +307,7 @@ public class Home extends Activity {
   }
 
   boolean askedLocation;
+  boolean netBtRegistered;
 
   void askLocation() {
     if (askedLocation || checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) return;
@@ -990,7 +994,9 @@ public class Home extends Activity {
         android.graphics.Matrix m = new android.graphics.Matrix();
         m.postScale(sc, sc);
         m.postRotate(rot);
-        b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+        Bitmap transformed = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+        if (transformed != b) b.recycle();
+        b = transformed;
       }
       File tmp = new File(getFilesDir(), targetName + ".tmp");
       try (FileOutputStream out = new FileOutputStream(tmp)) {
@@ -2213,7 +2219,7 @@ public class Home extends Activity {
       return tryValhallaUrl(s.url, a, b, new ArrayList<>(), new ArrayList<>());
     }
     if ("brouter".equals(s.type)) {
-      return tryBrouterUrl(s.url, a, b, new ArrayList<>(), new ArrayList<>());
+      return tryBrouterUrl(s.url, a, b, "Test", new ArrayList<>(), new ArrayList<>());
     }
     return false;
   }
@@ -2755,7 +2761,7 @@ public class Home extends Activity {
     Locale loc = Locale.getDefault();
     setIfChanged(clock, new SimpleDateFormat(DateFormat.is24HourFormat(this) ? "HH:mm" : "h:mm", loc).format(now));
     if (dockTemp != null) dockTemp.setTextSize(11f);
-    setIfChanged(dockTemp, new SimpleDateFormat("dd/MM EEEE", new Locale("tr", "TR")).format(now).toUpperCase(new Locale("tr", "TR")));
+    setIfChanged(dockTemp, new SimpleDateFormat("dd/MM EEEE", TR_LOCALE).format(now).toUpperCase(TR_LOCALE));
     boolean n = isNight();
     if (roadView != null) roadView.setHeadlightGlow(n);
     if (n != dark) {
@@ -2764,8 +2770,6 @@ public class Home extends Activity {
       applyNight();
     }
   }
-
-  String datePattern;
 
   boolean isNight() {
     if (driveNightTestOverride == 0) return false;
@@ -2868,10 +2872,6 @@ public class Home extends Activity {
     if (map == null) return;
     map.getOverlayManager().getTilesOverlay().setColorFilter(null);
     map.invalidate();
-  }
-
-  static ColorMatrixColorFilter night() {
-    return null;
   }
 
   final LocationListener gps = new LocationListener() {
@@ -3260,6 +3260,7 @@ public class Home extends Activity {
     f.addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED);
     f.addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED);
     registerReceiverCompat(netBt, f, true);
+    netBtRegistered = true;
     android.bluetooth.BluetoothAdapter ad = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
     if (ad != null && ad.isEnabled()) {
       for (int prof : new int[]{1, 2, 11, 16}) {
@@ -4855,10 +4856,10 @@ public class Home extends Activity {
       final List<GeoPoint> pts = new ArrayList<>();
       final List<NavStep> steps = new ArrayList<>();
       final String[] usedEngine = new String[]{"Düz Hat"};
-      boolean ok = fetchRouteFromProvider(selectedRoute, start, dest, pts, steps, usedEngine);
+      boolean ok = fetchRouteFromProvider(selectedRoute, start, dest, label, pts, steps, usedEngine);
       if (!ok && !"auto".equals(selectedRoute.id)) {
         ServerDef autoDef = findRouteServerById("auto");
-        ok = fetchRouteFromProvider(autoDef, start, dest, pts, steps, usedEngine);
+        ok = fetchRouteFromProvider(autoDef, start, dest, label, pts, steps, usedEngine);
       }
       if (pts.isEmpty()) {
         pts.add(start);
@@ -4895,7 +4896,7 @@ public class Home extends Activity {
     }).start();
   }
 
-  boolean fetchRouteFromProvider(ServerDef pref, GeoPoint start, GeoPoint dest,
+  boolean fetchRouteFromProvider(ServerDef pref, GeoPoint start, GeoPoint dest, String label,
                                  List<GeoPoint> pts, List<NavStep> steps, String[] usedEngineOut) {
     List<ServerDef> candidates = new ArrayList<>();
     if ("auto".equals(pref.id)) {
@@ -4919,7 +4920,7 @@ public class Home extends Activity {
           return true;
         }
       } else if ("brouter".equals(cand.type)) {
-        if (tryBrouterUrl(cand.url, start, dest, pts, steps)) {
+        if (tryBrouterUrl(cand.url, start, dest, label, pts, steps)) {
           usedEngineOut[0] = cand.name;
           return true;
         }
@@ -5025,7 +5026,7 @@ public class Home extends Activity {
     }
   }
 
-  boolean tryBrouterUrl(String baseUrl, GeoPoint start, GeoPoint dest, List<GeoPoint> pts, List<NavStep> steps) {
+  boolean tryBrouterUrl(String baseUrl, GeoPoint start, GeoPoint dest, String fallbackLabel, List<GeoPoint> pts, List<NavStep> steps) {
     HttpURLConnection c = null;
     try {
       String sep = baseUrl.contains("?") ? "&" : "?";
@@ -5052,7 +5053,7 @@ public class Home extends Activity {
       }
       JSONObject props = f0.optJSONObject("properties");
       double dist = props != null ? props.optDouble("track-length", 0.0) : 0.0;
-      if (!pts.isEmpty()) steps.add(new NavStep(dest, navTargetLabel + " yönünde devam et", dist));
+      if (!pts.isEmpty()) steps.add(new NavStep(dest, fallbackLabel + " yönünde devam et", dist));
       return !pts.isEmpty();
     } catch (Exception ignored) {
       return false;
