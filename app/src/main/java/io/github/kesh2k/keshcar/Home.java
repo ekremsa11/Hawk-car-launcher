@@ -4278,7 +4278,7 @@ public class Home extends Activity {
                 : new int[]{0xFF1F3650, 0xFFC27965, 0xFFF3BE86},
             new float[]{0f, 0.62f, 1f}, android.graphics.Shader.TileMode.CLAMP);
       }
-      cachedSunHalo = new android.graphics.RadialGradient(w * 0.34f, topY - dp(44f), dp(115f),
+      cachedSunHalo = new android.graphics.RadialGradient(w * 0.30f, topY - dp(56f), dp(110f),
           headlightGlow
               ? new int[]{0x55CBD5E1, 0x2238BDF8, 0x00000000}
               : new int[]{0xE6FFE08A, 0x77F9A85B, 0x00F9A85B},
@@ -4334,11 +4334,11 @@ public class Home extends Activity {
         sunCorePaint.setAlpha(255);
       }
 
-      // Sun (day) or Crescent Moon (night), positioned to the left-above of the speed badge matching 105895_2.jpg
-      float celX = w * 0.34f;
-      float celY = topY - dp(44f);
+      // Sun (day) or Crescent Moon (night), placed clear above-left of the 0 km/h badge
+      float celX = w * 0.30f;
+      float celY = topY - dp(56f);
       sunPaint.setShader(cachedSunHalo);
-      cv.drawCircle(celX, celY, dp(115f), sunPaint);
+      cv.drawCircle(celX, celY, dp(110f), sunPaint);
       sunPaint.setShader(null);
       if (headlightGlow) {
         sunCorePaint.setColor(0x40BAE6FD);
@@ -4401,31 +4401,31 @@ public class Home extends Activity {
       cv.drawPath(mountainMidPath, mountainMidPaint);
 
       mountainNearPath.reset();
-      mountainNearPath.moveTo(0f, topY + dp(12f));
-      mountainNearPath.cubicTo(w * 0.11f, topY + dp(2f), w * 0.20f, topY + dp(16f), cx - topHalf - w * 0.06f, roadTopY + dp(12f));
-      mountainNearPath.lineTo(cx - topHalf - w * 0.06f, botY);
+      mountainNearPath.moveTo(0f, topY - dp(38f));
+      mountainNearPath.cubicTo(w * 0.10f, topY - dp(48f), w * 0.22f, topY - dp(8f), cx - topHalf - w * 0.04f, roadTopY + dp(8f));
+      mountainNearPath.lineTo(cx - topHalf - w * 0.04f, botY);
       mountainNearPath.lineTo(0f, botY);
       mountainNearPath.close();
       cv.drawPath(mountainNearPath, mountainNearPaint);
 
       mountainNearPath.reset();
-      mountainNearPath.moveTo(w, topY + dp(10f));
-      mountainNearPath.cubicTo(w * 0.89f, topY + dp(1f), w * 0.80f, topY + dp(16f), cx + topHalf + w * 0.06f, roadTopY + dp(12f));
-      mountainNearPath.lineTo(cx + topHalf + w * 0.06f, botY);
+      mountainNearPath.moveTo(w, topY - dp(40f));
+      mountainNearPath.cubicTo(w * 0.90f, topY - dp(50f), w * 0.78f, topY - dp(8f), cx + topHalf + w * 0.04f, roadTopY + dp(8f));
+      mountainNearPath.lineTo(cx + topHalf + w * 0.04f, botY);
       mountainNearPath.lineTo(w, botY);
       mountainNearPath.close();
       cv.drawPath(mountainNearPath, mountainNearPaint);
 
       mountainFrontPath.reset();
-      mountainFrontPath.moveTo(0f, roadTopY + dp(26f));
-      mountainFrontPath.cubicTo(w * 0.14f, roadTopY + dp(14f), w * 0.25f, roadTopY + dp(34f), cx - topHalf - w * 0.12f, botY);
+      mountainFrontPath.moveTo(0f, roadTopY - dp(12f));
+      mountainFrontPath.cubicTo(w * 0.13f, roadTopY - dp(24f), w * 0.26f, roadTopY + dp(16f), cx - topHalf - w * 0.08f, botY);
       mountainFrontPath.lineTo(0f, botY);
       mountainFrontPath.close();
       cv.drawPath(mountainFrontPath, mountainFrontPaint);
 
       mountainFrontPath.reset();
-      mountainFrontPath.moveTo(w, roadTopY + dp(24f));
-      mountainFrontPath.cubicTo(w * 0.86f, roadTopY + dp(14f), w * 0.75f, roadTopY + dp(34f), cx + topHalf + w * 0.12f, botY);
+      mountainFrontPath.moveTo(w, roadTopY - dp(14f));
+      mountainFrontPath.cubicTo(w * 0.87f, roadTopY - dp(26f), w * 0.74f, roadTopY + dp(16f), cx + topHalf + w * 0.08f, botY);
       mountainFrontPath.lineTo(w, botY);
       mountainFrontPath.close();
       cv.drawPath(mountainFrontPath, mountainFrontPaint);
@@ -4569,49 +4569,7 @@ public class Home extends Activity {
       float textBaseline = (badgeTop + badgeBot) * 0.5f - (speedFm.ascent + speedFm.descent) * 0.5f;
       cv.drawText(speedStr, cx, textBaseline, horizonSpeedPaint);
 
-      String tempTxt = "--°";
-      if (wVal != null && wVal.getText() != null) {
-        String raw = wVal.getText().toString().trim();
-        int sp = raw.indexOf(' ');
-        tempTxt = sp > 0 ? raw.substring(0, sp) : raw;
-      }
-      boolean isSnow = (weatherMode == FX_SNOW);
-      boolean isRain = (weatherMode == FX_RAIN);
-      boolean isFog = (weatherMode == FX_FOG);
-      boolean isClear = !isSnow && !isRain && !isFog;
-      float wbW = dp(104f), wbH = dp(38f);
-      float wbRight = w - dp(16f), wbLeft = wbRight - wbW;
-      float wbTop = topY - wbH * 0.58f, wbBot = wbTop + wbH;
-      cv.drawRoundRect(wbLeft, wbTop, wbRight, wbBot, dp(14f), dp(14f), skyBadgeBg);
-      cv.drawRoundRect(wbLeft, wbTop, wbRight, wbBot, dp(14f), dp(14f), skyBadgeBorder);
 
-      float icX = wbLeft + dp(20f), icY = (wbTop + wbBot) * 0.5f;
-      skyAccentPaint.setStyle(Paint.Style.FILL);
-      if (isClear) {
-        skyAccentPaint.setColor(headlightGlow ? 0xFFFDE68A : 0xFFFBBF24);
-        cv.drawCircle(icX, icY, dp(7.5f), skyAccentPaint);
-      } else {
-        skyAccentPaint.setColor(0xFFE2E8F0);
-        cv.drawCircle(icX - dp(4f), icY - dp(1f), dp(5.2f), skyAccentPaint);
-        cv.drawCircle(icX + dp(2f), icY - dp(3f), dp(6.4f), skyAccentPaint);
-        cv.drawRoundRect(icX - dp(9f), icY - dp(1f), icX + dp(9f), icY + dp(4.5f), dp(3f), dp(3f), skyAccentPaint);
-        if (isRain) {
-          skyAccentPaint.setColor(0xFF38BDF8);
-          cv.drawCircle(icX - dp(4f), icY + dp(8.5f), dp(1.6f), skyAccentPaint);
-          cv.drawCircle(icX + dp(3f), icY + dp(8.5f), dp(1.6f), skyAccentPaint);
-        } else if (isSnow) {
-          skyAccentPaint.setColor(0xFFFFFFFF);
-          cv.drawCircle(icX - dp(4f), icY + dp(8.5f), dp(1.8f), skyAccentPaint);
-          cv.drawCircle(icX + dp(3f), icY + dp(8.5f), dp(1.8f), skyAccentPaint);
-        }
-      }
-      tempPaint.setColor(0xFFF8FAFC);
-      tempPaint.setTextSize(dp(19f));
-      tempPaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-      tempPaint.setTextAlign(Paint.Align.RIGHT);
-      tempPaint.getFontMetrics(speedFm);
-      float tBase = (wbTop + wbBot) * 0.5f - (speedFm.ascent + speedFm.descent) * 0.5f;
-      cv.drawText(tempTxt, wbRight - dp(14f), tBase, tempPaint);
 
       if (drivingFast || weatherAnim) {
         postInvalidateDelayed(smoothMode ? 48 : 80);
