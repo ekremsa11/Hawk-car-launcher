@@ -1343,6 +1343,25 @@ public class Home extends Activity {
     me = new Me();
     map.addOnFirstLayoutListener((v, l, t, r, b) -> { mapOffsetY = (b - t) / 5; if (areaBox == null) map.setMapCenterOffset(0, mapOffsetY); });
     map.getOverlays().add(me);
+    map.getOverlays().add(new Overlay() {
+      @Override public boolean onLongPress(MotionEvent e, MapView mapView) {
+        if (areaBox != null) return false;
+        org.osmdroid.api.IGeoPoint igp = mapView.getProjection().fromPixels((int) e.getX(), (int) e.getY());
+        final GeoPoint pt = new GeoPoint(igp.getLatitude(), igp.getLongitude());
+        final String coordLabel = String.format(Locale.US, "%.5f, %.5f", pt.getLatitude(), pt.getLongitude());
+        ui.post(() -> {
+          AlertDialog d = new AlertDialog.Builder(Home.this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+              .setTitle("Seçilen Nokta")
+              .setMessage("Bu noktaya rota oluşturulsun mu?\n" + coordLabel)
+              .setPositiveButton("Rota Oluştur", (dialog, which) -> startNavigationToPoint(pt, "Seçilen Nokta"))
+              .setNegativeButton("İptal", null)
+              .create();
+          d.setOnDismissListener(x -> immersive());
+          d.show();
+        });
+        return true;
+      }
+    });
     map.setOnTouchListener((v, e) -> { if (e.getActionMasked() == MotionEvent.ACTION_MOVE) following = false; return false; });
     box.addView(map, new FrameLayout.LayoutParams(-1, -1));
 
@@ -4265,7 +4284,7 @@ public class Home extends Activity {
                 : new int[]{0xFF1F3650, 0xFFC27965, 0xFFF3BE86},
             new float[]{0f, 0.62f, 1f}, android.graphics.Shader.TileMode.CLAMP);
       }
-      cachedSunHalo = new android.graphics.RadialGradient(w * 0.43f, topY - dp(38f), dp(138f),
+      cachedSunHalo = new android.graphics.RadialGradient(w * 0.16f, topY - dp(38f), dp(138f),
           headlightGlow
               ? new int[]{0x55CBD5E1, 0x2238BDF8, 0x00000000}
               : new int[]{0xE6FFE08A, 0x77F9A85B, 0x00F9A85B},
@@ -4322,7 +4341,7 @@ public class Home extends Activity {
       }
 
       // Sun (day) or Crescent Moon (night), positioned above the mountain ridge
-      float celX = w * 0.43f;
+      float celX = w * 0.16f;
       float celY = topY - dp(38f);
       sunPaint.setShader(cachedSunHalo);
       cv.drawCircle(celX, celY, dp(138f), sunPaint);
@@ -4468,14 +4487,14 @@ public class Home extends Activity {
       }
 
       float badgeW = dp(112f), badgeH = dp(42f);
-      float badgeLeft = cx - badgeW * 0.5f;
+      float badgeLeft = w - badgeW - dp(16f);
       float badgeTop = Math.max(dp(6f), topY - badgeH - dp(7f));
       cv.drawRoundRect(badgeLeft, badgeTop, badgeLeft + badgeW, badgeTop + badgeH, dp(12f), dp(12f), horizonBadgeBg);
       cv.drawRoundRect(badgeLeft, badgeTop, badgeLeft + badgeW, badgeTop + badgeH, dp(12f), dp(12f), horizonBadgeBorder);
 
       horizonSpeedPaint.getFontMetrics(speedFm);
       float textBaseline = badgeTop + badgeH * 0.5f - (speedFm.ascent + speedFm.descent) * 0.5f;
-      cv.drawText(horizonSpeedText(), cx, textBaseline, horizonSpeedPaint);
+      cv.drawText(horizonSpeedText(), badgeLeft + badgeW * 0.5f, textBaseline, horizonSpeedPaint);
 
       sideLine.setColor((weatherMode == FX_SNOW || frostyRoad) ? 0xF5F8FAFC : 0xE6E2E8F0);
       sideLine.setStrokeWidth(dp(2.5f));
@@ -4818,11 +4837,12 @@ public class Home extends Activity {
     navBannerBox.setVisibility(View.VISIBLE);
     navBannerTv.setText("Aranıyor: " + query);
     new Thread(() -> {
-      GeoPoint target = null;
-      String label = query;
+      final List<GeoPoint> points = new ArrayList<>();
+      final List<String> titles = new ArrayList<>();
+      final List<String> shortLabels = new ArrayList<>();
       try {
         String encoded = java.net.URLEncoder.encode(query, "UTF-8");
-        URL u = new URL("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=tr&q=" + encoded);
+        URL u = new URL("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&addressdetails=1&accept-language=tr&q=" + encoded);
         HttpURLConnection c = (HttpURLConnection) u.openConnection();
         c.setRequestProperty("User-Agent", USER_AGENT);
         c.setConnectTimeout(8000);
@@ -4832,23 +4852,33 @@ public class Home extends Activity {
           body = sc.hasNext() ? sc.next() : "[]";
         }
         JSONArray arr = new JSONArray(body);
-        if (arr.length() > 0) {
-          JSONObject o = arr.getJSONObject(0);
-          target = new GeoPoint(o.getDouble("lat"), o.getDouble("lon"));
-          String disp = o.optString("display_name", query);
-          label = disp.split(",")[0].trim();
+        for (int i = 0; i < arr.length(); i++) {
+          JSONObject o = arr.getJSONObject(i);
+          GeoPoint gp = new GeoPoint(o.getDouble("lat"), o.getDouble("lon"));
+          String disp = o.optString("display_name", query).trim();
+          String shortName = o.optString("name", "").trim();
+          if (shortName.isEmpty()) shortName = disp.split(",")[0].trim();
+          points.add(gp);
+          shortLabels.add(shortName);
+          titles.add(disp);
         }
       } catch (Exception ignored) {}
-      final GeoPoint ft = target;
-      final String fl = label;
       ui.post(() -> {
-        if (ft == null) {
+        if (points.isEmpty()) {
           if (navBannerBox != null) navBannerBox.setVisibility(View.VISIBLE);
           if (navBannerTv != null) navBannerTv.setText("Konum bulunamadı: " + query);
           Toast.makeText(this, "Konum bulunamadı: " + query, Toast.LENGTH_SHORT).show();
           return;
         }
-        startNavigationToPoint(ft, fl);
+        if (navBannerBox != null) navBannerBox.setVisibility(View.GONE);
+        String[] items = titles.toArray(new String[0]);
+        AlertDialog dlg = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Rota Önerileri: " + query)
+            .setItems(items, (dialog, which) -> startNavigationToPoint(points.get(which), shortLabels.get(which)))
+            .setNegativeButton("İptal", null)
+            .create();
+        dlg.setOnDismissListener(x -> immersive());
+        dlg.show();
       });
     }).start();
   }
