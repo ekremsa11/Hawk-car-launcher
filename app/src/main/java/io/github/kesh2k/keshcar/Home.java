@@ -5143,4 +5143,108 @@ public class Home extends Activity {
       speakNavGuidance(distStr + " sonra " + stepText, false);
     }
   }
+
+  void enlargeWifiBluetoothIcons(View rootView) {
+    if (rootView == null) return;
+    // Icon dimensions are already sized in statusTile()
+  }
+
+  void saveCurrentLocationAsHome() {
+    Location loc = lastLoc != null ? lastLoc : savedLoc();
+    if (loc == null) {
+      Toast.makeText(this, "Mevcut GPS konumu alınamadı", Toast.LENGTH_SHORT).show();
+      return;
+    }
+    String label = street != null && street.getText() != null ? street.getText().toString().trim() : "Evim";
+    if (label.isEmpty() || label.equals(getString(R.string.searching_gps))) label = "Evim";
+    getSharedPreferences("home", MODE_PRIVATE).edit()
+        .putString("saved_home_lat", String.valueOf(loc.getLatitude()))
+        .putString("saved_home_lon", String.valueOf(loc.getLongitude()))
+        .putString("saved_home_label", label)
+        .apply();
+    refreshHomeMarkerOnMap();
+    Toast.makeText(this, "Ev konumu kaydedildi", Toast.LENGTH_SHORT).show();
+  }
+
+  GeoPoint getSavedHomePoint() {
+    SharedPreferences sp = getSharedPreferences("home", MODE_PRIVATE);
+    String latStr = sp.getString("saved_home_lat", null);
+    String lonStr = sp.getString("saved_home_lon", null);
+    if (latStr == null || lonStr == null) return null;
+    try {
+      return new GeoPoint(Double.parseDouble(latStr), Double.parseDouble(lonStr));
+    } catch (Exception e) {
+      return null;
+    }
+  }
+
+  String getSavedHomeLabel() {
+    String label = getSharedPreferences("home", MODE_PRIVATE).getString("saved_home_label", "Evim");
+    return (label == null || label.trim().isEmpty()) ? "Evim" : label;
+  }
+
+  void refreshHomeMarkerOnMap() {
+    if (map == null) return;
+    GeoPoint hp = getSavedHomePoint();
+    if (homeMapMarker != null) {
+      map.getOverlays().remove(homeMapMarker);
+      homeMapMarker = null;
+    }
+    if (hp != null) {
+      org.osmdroid.views.overlay.Marker m = new org.osmdroid.views.overlay.Marker(map);
+      m.setPosition(hp);
+      m.setTitle(getSavedHomeLabel());
+      m.setAnchor(org.osmdroid.views.overlay.Marker.ANCHOR_CENTER, org.osmdroid.views.overlay.Marker.ANCHOR_CENTER);
+      m.setIcon(new HomeHouse(true, dp(36)));
+      homeMapMarker = m;
+      map.getOverlays().add(homeMapMarker);
+    }
+    map.invalidate();
+  }
+
+  void syncWeatherIconKind(String lowerLabel) {
+    if (wIc == null) return;
+    String s = lowerLabel == null ? "" : lowerLabel;
+    if (s.contains("kar") || s.contains("snow") || s.contains("sleet")) {
+      wIc.kind = Glyph.SNOW;
+    } else if (s.contains("yağmur") || s.contains("sağanak") || s.contains("çise") || s.contains("fırtına")
+        || s.contains("rain") || s.contains("drizzle") || s.contains("shower") || s.contains("thunder")) {
+      wIc.kind = Glyph.RAIN;
+    } else if (s.contains("açık") || s.contains("güneş") || s.contains("clear") || s.contains("sun")) {
+      wIc.kind = Glyph.SUN;
+    } else {
+      wIc.kind = Glyph.CLOUD;
+    }
+    wIc.invalidateSelf();
+  }
+
+  void refreshIcingAlertStatus() {
+    boolean icy = false;
+    if (wSub != null && wSub.getText() != null) {
+      String s = wSub.getText().toString().toLowerCase(Locale.ROOT);
+      if (s.contains("kar") || s.contains("snow") || s.contains("sleet") || s.contains("sis") || s.contains("fog")) {
+        icy = true;
+      }
+    }
+    if (wVal != null && wVal.getText() != null) {
+      String t = wVal.getText().toString();
+      int degIdx = t.indexOf('°');
+      if (degIdx > 0) {
+        try {
+          int temp = Integer.parseInt(t.substring(0, degIdx).trim());
+          if (temp <= 2) icy = true;
+        } catch (Exception ignored) {}
+      }
+    }
+    if (roadView != null) {
+      roadView.setFrostyRoad(icy);
+      if (page == 1) roadView.invalidate();
+    }
+    if (winterIconView != null) {
+      winterIconView.setVisibility(icy ? View.VISIBLE : View.GONE);
+    }
+    if (weatherAlertView != null) {
+      weatherAlertView.setVisibility(icy ? View.VISIBLE : View.GONE);
+    }
+  }
 }
