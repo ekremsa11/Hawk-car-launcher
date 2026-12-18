@@ -4861,6 +4861,7 @@ public class Home extends Activity {
         ServerDef autoDef = findRouteServerById("auto");
         ok = fetchRouteFromProvider(autoDef, start, dest, label, pts, steps, usedEngine);
       }
+      final boolean routeOk = ok;
       if (pts.isEmpty()) {
         pts.add(start);
         pts.add(dest);
@@ -4887,7 +4888,7 @@ public class Home extends Activity {
         double padLon = Math.max(0.01, (maxLon - minLon) * 0.25);
         map.zoomToBoundingBox(new BoundingBox(maxLat + padLat, maxLon + padLon, minLat - padLat, minLon - padLon), true, dp(48));
         updateLiveNavGuidance();
-        if (!ok) {
+        if (!routeOk) {
           Toast.makeText(this, "Rota sunucusuna ulaşılamadı, düz hat çizildi", Toast.LENGTH_SHORT).show();
         } else {
           Toast.makeText(this, "Rota hazır (" + usedEngine[0] + ")", Toast.LENGTH_SHORT).show();
