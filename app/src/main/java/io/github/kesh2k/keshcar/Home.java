@@ -881,7 +881,7 @@ public class Home extends Activity {
   void importStreets(final android.net.Uri uri) {
     new Thread(() -> {
       File tmp = new File(getFilesDir(), Streets.FILE + ".tmp");
-      boolean ok = false;
+      final boolean[] okRef = {false};
       try (InputStream in = getContentResolver().openInputStream(uri); FileOutputStream out = new FileOutputStream(tmp)) {
         byte[] buf = new byte[65536];
         int n, total = 0;
@@ -890,10 +890,10 @@ public class Home extends Activity {
           out.write(buf, 0, n);
           total += n;
         }
-        ok = total > 0;
+        okRef[0] = total > 0;
       } catch (Exception ignored) {}
       Streets fresh = null;
-      if (ok && tmp.renameTo(new File(getFilesDir(), Streets.FILE))) {
+      if (okRef[0] && tmp.renameTo(new File(getFilesDir(), Streets.FILE))) {
         fresh = new Streets();
         fresh.load(this);
       } else tmp.delete();
@@ -967,14 +967,18 @@ public class Home extends Activity {
     try {
       BitmapFactory.Options o = new BitmapFactory.Options();
       o.inJustDecodeBounds = true;
-      try (InputStream in = getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(in, new Rect(), o); }
+      InputStream boundsIn = getContentResolver().openInputStream(uri);
+      if (boundsIn == null) return false;
+      try (InputStream in = boundsIn) { BitmapFactory.decodeStream(in, new Rect(), o); }
       if (o.outWidth <= 0 || o.outHeight <= 0) return false;
       int sample = 1;
       while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= 1200) sample *= 2;
       BitmapFactory.Options o2 = new BitmapFactory.Options();
       o2.inSampleSize = sample;
       Bitmap b;
-      try (InputStream in = getContentResolver().openInputStream(uri)) { b = BitmapFactory.decodeStream(in, new Rect(), o2); }
+      InputStream decIn = getContentResolver().openInputStream(uri);
+      if (decIn == null) return false;
+      try (InputStream in = decIn) { b = BitmapFactory.decodeStream(in, new Rect(), o2); }
       if (b == null) return false;
       int rot = 0;
       try (InputStream in = getContentResolver().openInputStream(uri)) {
@@ -2725,7 +2729,7 @@ public class Home extends Activity {
     dlWriter = null;
     dlArea = null;
     dlChip.setVisibility(View.GONE);
-    ui.postDelayed(() -> { try { w.onDetach(); } catch (Exception ignored) {} a.file(this).delete(); new File(a.file(this).getPath() + "-journal").delete(); }, 3000);
+    ui.postDelayed(() -> { try { if (w != null) w.onDetach(); } catch (Exception ignored) {} a.file(this).delete(); new File(a.file(this).getPath() + "-journal").delete(); }, 3000);
   }
 
   void settingsHead(LinearLayout col, int res) {
@@ -3131,6 +3135,7 @@ public class Home extends Activity {
         final int min = (int) Math.round(day.getJSONArray("temperature_2m_min").getDouble(0));
         ui.post(() -> {
           if (testWeatherOverride) return;
+          if (wIc == null || wVal == null || wSub == null) return;
           wIc.kind = code == 0 ? Glyph.SUN : (code >= 71 && code <= 86 ? Glyph.SNOW : (code >= 51 ? Glyph.RAIN : Glyph.CLOUD));
           wIc.invalidateSelf();
           String extra = "   ↑" + max + "° ↓" + min + "°";
@@ -3389,7 +3394,7 @@ public class Home extends Activity {
 
   void stopMedia() {
     try { if (msm != null) msm.removeOnActiveSessionsChangedListener(sessions); } catch (Exception ignored) {}
-    if (ctl != null) ctl.unregisterCallback(ctlCb);
+    if (ctl != null) { try { ctl.unregisterCallback(ctlCb); } catch (Exception ignored) {} }
     ctl = null;
     ui.removeCallbacks(progress);
   }
@@ -4823,6 +4828,7 @@ public class Home extends Activity {
       final String fl = label;
       ui.post(() -> {
         if (ft == null) {
+          if (navBannerBox != null) navBannerBox.setVisibility(View.VISIBLE);
           if (navBannerTv != null) navBannerTv.setText("Konum bulunamadı: " + query);
           Toast.makeText(this, "Konum bulunamadı: " + query, Toast.LENGTH_SHORT).show();
           return;
